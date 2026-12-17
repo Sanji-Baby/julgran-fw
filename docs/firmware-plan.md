@@ -1,0 +1,120 @@
+# Julgran-PCB: firmwareplan – WiFi-setup, knapp och OTA (2026-12-16)
+
+## Grundprincip
+1. **Granen ska fungera perfekt utan WiFi.** De flesta mottagare kommer aldrig att konfigurera något. Animationer startar direkt vid ström på, WiFi är tillval.
+2. **OTA måste vara rätt redan i första firmwaren som flashas.** Allt annat (fler effekter, schema, högtalare, webb-UI) kan komma senare via OTA. Uppdateringsvägen kan inte i efterhand läggas på kort som redan delats ut, förutom via USB.
+3. **USB är alltid nödutgången.** En ESP Web Tools-sida kan flasha om och konfigurera WiFi över USB-C från Chrome eller Edge, oavsett vad som gått fel.
+
+## Rekommenderad stack
+- **Arduino-ESP32 (core 3.x) via PlatformIO + FastLED**, eftersom `pixel_map.h` redan bygger på `CRGB leds[101]`. Det går snabbast med tanke på att det är 8 dagar kvar till jul. ESP-IDF API:erna (`esp_https_ota`, `esp_ota_*`, NVS) går ändå att anropa direkt under Arduino.
+- **WiFiManager** (tzapu) i icke-blockerande läge för AP/captive portal.
+- **Improv WiFi över seriell** (t.ex. `ImprovWiFiLibrary`) så att ESP Web Tools-sidan kan sätta WiFi över USB.
+- **Egen enkel webbserver** (`WebServer`) för UI i STA-läge. HTML:en gzippas och bäddas in i firmwaren, så att UI:t uppdateras med samma OTA. Inget separat filsystem.
+- **ESPmDNS**: `julgran-xxxx.local`. Android löser inte alltid `.local`, så Improv eller setup-sidan visar även IP:n.
+
+### Partitionstabell (4 MB flash), egen `partitions.csv`
+| Namn | Typ | Storlek |
+|---|---|---|
+| nvs | data/nvs | 20 KB |
+| otadata | data/ota | 8 KB |
+| app0 | app/ota_0 | 1 920 KB |
+| app1 | app/ota_1 | 1 920 KB |
+| coredump | data/coredump | 64 KB |
+
+Standardschemat i Arduino ger bara cirka 1,25 MB per app. WiFi, TLS, webbserver och FastLED hamnar nära den gränsen, så välj den egna tabellen från start. **Tabellen kan inte ändras via OTA.**
+
+## Knappen (BOOT, GPIO9, aktiv låg, pull-up R11)
+GPIO9 läses som strapping-pinne bara vid reset. Efter boot är den en vanlig ingång.
+
+| Tryck | Åtgärd | Feedback (STATUS-LED, index 100) |
+|---|---|---|
+| Kort (< 1 s) | Nästa animation | – |
+| Håll 3 s | Öppna setup-läge (AP) i 10 min, behåller sparat WiFi | pulserar blått |
+| Håll 10 s | Fabriksåterställning: rensa WiFi och inställningar, starta om | blinkar rött och sedan omstart |
+| Hålls vid ström på/RESET | Download-läge (ROM) | granen tänds inte. Dra ur och sätt i igen. |
+
+Avstudsa i mjukvara (cirka 30 ms). Visa en "laddar"-effekt på granen medan knappen hålls, så att man ser när 3 s respektive 10 s har passerats.
+
+## WiFi-tillstånd
+```
+BOOT ─► LED:ar igång direkt (effekt från NVS)
+  │
+  ├─ har WiFi-uppgifter? ─ ja ─► STA_CONNECTING (bakgrund, 20 s)
+  │                               ├─ ok ─► ONLINE (webb-UI, mDNS, OTA-kontroll)
+  │                               └─ timeout ─► OFFLINE (nytt försök var 5:e min)
+  │
+  └─ nej ─► SETUP_AP i 5 min efter ström på ─► sedan OFFLINE (tyst)
+
+Knapp 3 s (från alla lägen) ─► SETUP_AP i 10 min
+Improv över USB (alltid aktivt) ─► spara uppgifter ─► STA_CONNECTING
+```
+- AP-namn: `Julgran-XXXX` (sista 4 hex i MAC), öppet nät, captive portal. Den är bara på i några minuter, så öppen AP är OK.
+- AP:n stängs automatiskt så att 25 hem inte får ett evigt sändande nät.
+- **Bara 2,4 GHz.** Det ska stå i instruktionen till mottagarna. ESP32-C3 klarar WPA2 och WPA3.
+- AP-läge och STA-försök körs parallellt (AP+STA), så att sidan kan visa "ansluten – IP 192.168.x.x".
+
+## OTA – rekommenderad lösning
+### Hosting: GitHub Pages, inte GitHub Releases-API
+- Publikt repo `julgran-fw`, Pages publicerar:
+  - `stable/manifest.json` och `beta/manifest.json`
+  - `fw/julgran-<build>.bin`
+  - ESP Web Tools-sidan (`index.html` + `manifest-webtools.json`)
+- Varför inte Releases-API:t? Rate limit (60/h per IP utan token), JSON att parsa och redirect till en annan domän för assets. Pages ger en statisk fil på samma domän.
+
+```json
+{ "build": 103, "version": "1.0.3", "url": "https://<user>.github.io/julgran-fw/fw/julgran-103.bin", "notes": "Fler effekter" }
+```
+Jämför ett **heltal `build`** och inte semver-strängar.
+
+### Flöde på enheten
+1. Kontrollera 60 s efter att den blivit ONLINE, sedan var 24:e h (med ±2 h slumpad jitter), plus knappen "Sök uppdatering" i webb-UI:t.
+2. `build` > egen och inte i NVS-listan `bad_builds` → ladda ned med `esp_https_ota` (HTTPS, `esp_crt_bundle_attach`, följ redirects).
+3. Under nedladdning sänks ljusstyrkan till cirka 20 %, och granen fylls nedifrån och upp i grönt som förloppsindikator (Y-koordinater från pixelkartan).
+4. Klart → omstart till den nya appen, som är i läget `PENDING_VERIFY`.
+
+### Rollback utan loop
+- Arduino-core: överlagra `bool verifyRollbackLater() { return true; }`. Då markeras appen inte automatiskt som OK, utan vi gör det själva. **Kontrollera på första kortet att rollback faktiskt är aktiv i core-versionens bootloader.**
+- Markera giltig (`esp_ota_mark_app_valid_cancel_rollback()`) efter **60 s drift utan krasch**, med enbart lokala kriterier. Kräv inte att WiFi fungerar, eftersom mottagarens router kan ligga nere.
+- Kraschar den före dess → bootloadern går tillbaka till den gamla appen. Den gamla appen ser att den startats efter en rollback (`esp_ota_get_state_partition` på den andra partitionen = `INVALID`/`ABORTED`) och lägger det buildnumret i `bad_builds`, så att den inte installerar samma trasiga build igen.
+- Strömavbrott mitt i nedladdningen gör inget. Den gamla appen ligger kvar tills nedladdningen är klar och verifierad.
+
+### Manuell uppladdning (.bin) i webb-UI:t
+Bra under utvecklingen. Den är **bara aktiv i 5 min efter ett knapptryck på granen** (fysisk närvaro), så att ingen på samma nät kan flasha den.
+
+### Säkerhet, rimlig nivå
+HTTPS med certifikatvalidering mot github.io räcker. Secure boot eller firmware-signering är överkurs för 25 presenter, och eFuses går inte att ångra.
+
+## Releaseprocess
+1. `git tag v1.0.3` → GitHub Action bygger, sätter `BUILD=103` som build flag, kopierar `.bin` till `fw/` och uppdaterar `beta/manifest.json`.
+2. Din egen gran (och kanske ett extra kort) står på kanalen `beta` (inställning i NVS). Låt den gå ett dygn.
+3. Befordra: kopiera till `stable/manifest.json`, så hämtar mottagarnas granar den inom cirka 24 h.
+
+## Webb-UI (ONLINE), v1 minimal
+- Effekt, ljusstyrka, version/build, "Sök uppdatering", auto-uppdatering på/av (standard: **på**), kanal (dold).
+- Senare via OTA: schema på/av (NTP + `CET-1CEST,M3.5.0,M10.5.0/3`), fler effekter, högtalare.
+
+## Övrigt att få med i v1
+- `FastLED.setMaxPowerInVoltsAndMilliamps(5, 2000)` (strömbudget ~2,5 A).
+- **ESP32-C3 har bara 2 RMT TX-kanaler men vi har 4 utgångar** (IO4, IO5, IO7, IO6). FastLED delar kanalerna sekventiellt, vilket räcker för 101 pixlar, men **testa att alla 4 kedjor lyser och att inget flimrar med WiFi aktivt** (C3:s RMT saknar DMA, och WiFi-avbrott är en känd orsak till glitchar). Fallback: driv STATUS-LED:en (1 px) med bit-bang/SPI.
+
+## Prioritering före jul
+**Måste finnas i v1.0, före flashning av alla 25:**
+1. LED-effekter + strömgräns + knapp (kort tryck = byt effekt)
+2. WiFi-setup: AP + Improv + fabriksåterställning
+3. OTA pull från Pages + rollback + `bad_builds`
+4. ESP Web Tools-sidan uppe (nödutgång)
+
+**Kan komma via OTA efter jul:** snyggare UI, schema, nya effekter, ljud.
+
+## Testlista innan utdelning
+- [ ] Ingen WiFi någonsin → granen lyser, AP försvinner efter 5 min
+- [ ] Fel lösenord → OFFLINE, granen påverkas inte
+- [ ] Uppdatering v1 → v2 över WiFi fungerar
+- [ ] Dra ur strömmen mitt i nedladdningen → bootar gamla versionen
+- [ ] Medvetet kraschande build → rollback, och den installeras inte igen
+- [ ] Alla 4 LED-kedjor OK med WiFi aktivt (inget flimmer)
+- [ ] Improv via ESP Web Tools-sidan från en annan dator
+- [ ] Knapp: kort, 3 s, 10 s, samt "hålls vid ström på"
+
+## Mottagarinstruktion (utkast, kort nog för ett kort i lådan)
+> Granen fungerar direkt – bara koppla in USB-C. Vill du ansluta den till WiFi för nya effekter och uppdateringar: håll knappen på baksidan i 3 sekunder tills den blinkar blått, anslut mobilen till nätet "Julgran-XXXX" och välj ditt WiFi (2,4 GHz). Kort tryck byter effekt.
