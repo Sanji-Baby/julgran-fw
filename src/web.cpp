@@ -82,11 +82,13 @@ void buildState() {
 
   put(",\"effect\":%u,\"effects\":[", Settings::effect() % Effects::count());
   for (uint8_t i = 0; i < Effects::count(); i++) {
-    if (i) put(",");
+    put(i ? ",{\"name\":" : "{\"name\":");
     putStr(Effects::name(i));
+    put(",\"density\":%s}", Effects::usesDensity(i) ? "true" : "false");
   }
-  put("],\"bright\":%u,\"brightMin\":%u,\"auto\":%s,\"beta\":%s", Settings::brightness(), BRIGHTNESS_MIN,
-      Settings::autoUpdate() ? "true" : "false", Settings::betaChannel() ? "true" : "false");
+  put("],\"bright\":%u,\"brightMin\":%u,\"speed\":%u,\"speedMin\":%u,\"speedMax\":%u,\"density\":%u",
+      Settings::brightness(), BRIGHTNESS_MIN, Settings::speed(), SPEED_MIN, SPEED_MAX, Settings::density());
+  put(",\"auto\":%s,\"beta\":%s", Settings::autoUpdate() ? "true" : "false", Settings::betaChannel() ? "true" : "false");
 
   put(",\"ip\":");
   putStr(WiFi.localIP().toString().c_str());
@@ -127,27 +129,26 @@ void onSet() {
   if (!fromOurPage()) return sendError(403, "Inte tillåtet");
   long v;
   bool bad = false;
-  for (const char* name : {"effect", "bright", "auto", "beta"}) {
-    if (!server.hasArg(name)) continue;
-    long hi = !strcmp(name, "effect") ? Effects::count() - 1 : !strcmp(name, "bright") ? 255 : 1;
-    long lo = !strcmp(name, "bright") ? BRIGHTNESS_MIN : 0;
-    if (!argInt(name, lo, hi, v)) {
-      bad = true;
-      continue;
-    }
-    if (!strcmp(name, "effect")) {
-      Settings::setEffect(v);
-      log_i("web: effect %ld: %s", v, Effects::name(v));
-    } else if (!strcmp(name, "bright")) {
-      Settings::setBrightness(v);
-    } else if (!strcmp(name, "auto")) {
-      Settings::setAutoUpdate(v);
-      log_i("web: auto-update %s", v ? "on" : "off");
-    } else {
-      Settings::setBetaChannel(v);
-      log_i("web: channel %s", v ? "beta" : "stable");
-    }
-  }
+  auto field = [&](const char* name, long lo, long hi, void (*apply)(long)) {
+    if (!server.hasArg(name)) return;
+    if (argInt(name, lo, hi, v)) apply(v);
+    else bad = true;
+  };
+  field("effect", 0, Effects::count() - 1, [](long x) {
+    Settings::setEffect(x);
+    log_i("web: effect %ld: %s", x, Effects::name(x));
+  });
+  field("bright", BRIGHTNESS_MIN, 255, [](long x) { Settings::setBrightness(x); });
+  field("speed", SPEED_MIN, SPEED_MAX, [](long x) { Settings::setSpeed(x); });
+  field("density", 0, 255, [](long x) { Settings::setDensity(x); });
+  field("auto", 0, 1, [](long x) {
+    Settings::setAutoUpdate(x);
+    log_i("web: auto-update %s", x ? "on" : "off");
+  });
+  field("beta", 0, 1, [](long x) {
+    Settings::setBetaChannel(x);
+    log_i("web: channel %s", x ? "beta" : "stable");
+  });
   if (bad) return sendError(400, "Ogiltigt värde");
   onState();
 }

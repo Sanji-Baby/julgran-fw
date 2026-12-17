@@ -7,7 +7,10 @@ namespace Effects {
 void begin();
 uint8_t count();
 const char* name(uint8_t index);
-void render(uint8_t index, uint32_t now);
+// speedPct: SPEED_MIN..SPEED_MAX, 100 = normal (the effects run on their own clock).
+// density: 0..255, how many pixels sparkle or glow at once; DEFAULT_DENSITY = the original look.
+void render(uint8_t index, uint32_t now, uint16_t speedPct, uint8_t density);
+bool usesDensity(uint8_t index);  // whether density changes this effect (web UI shows the slider)
 
 // Drawn over the effect while the button is held: blue fills the tree from the
 // bottom up to 3 s (setup mode), then red fills over the blue up to 10 s (factory reset).

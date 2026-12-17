@@ -151,7 +151,7 @@ void loop() {
     } else {
       if (levelShowing && now - levelShownAt >= BRIGHTNESS_SHOW_MS) levelShowing = false;
       if (levelShowing || Effects::still()) Effects::plainWarm();  // new brightness level / test picture
-      else Effects::render(currentEffect(), now);
+      else Effects::render(currentEffect(), now, Settings::speed(), Settings::density());
       Effects::holdOverlay(Button::heldMs(now));
     }
     StatusPattern want = wantedStatus(now);

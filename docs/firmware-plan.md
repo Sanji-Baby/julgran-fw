@@ -92,6 +92,10 @@ HTTPS med certifikatvalidering mot github.io räcker. Secure boot eller firmware
 ## Webb-UI (ONLINE), v1 minimal
 - Effekt, ljusstyrka, version/build, "Sök uppdatering", auto-uppdatering på/av (standard: **på**), kanal (dold). ✅ klart 2026-12-17 (`src/web.cpp`, sidan i `ui/index.html`). Kanal, uppladdning och IP visas med `#avancerat` i adressen, t.ex. `http://julgran-xxxx.local/#avancerat`.
 - Senare via OTA: schema på/av (NTP + `CET-1CEST,M3.5.0,M10.5.0/3`), fler effekter, högtalare.
+- **Timer (Stefans önskemål 2026-12-17), senare via OTA:** "tänd kl. X, släck kl. Y" i webb-UI:t, sparat i NVS så att det finns kvar efter strömavbrott.
+  - Kortet har ingen RTC eller backupbatteri: efter ett strömavbrott vet granen klockan först när den har fått tid via NTP, alltså bara med WiFi. Tills dess (och på granar utan WiFi) lyser den som vanligt. Den ska aldrig vara släckt för att klockan är okänd.
+  - Avstängd = alla LED:ar svarta, men WiFi, webb-UI och OTA fortsätter. Ett knapptryck tänder granen fram till nästa "släck"-tid.
+  - Tider över midnatt (t.ex. tänd 16:00, släck 01:00) måste fungera. Sommar- och vintertid följer TZ-strängen ovan.
 - Senare via OTA, Stefans önskemål 2026-12-17 (inställningar i webb-UI:t, kanske också ny standardeffekt):
   1. **Hastighet:** hur fort effekterna växlar och rör sig.
   2. **Täthet:** hur många LED:ar som lyser samtidigt. Alla behöver inte vara tända, t.ex. en stjärna i taget som blinkar svagt, sedan nästa, osv.

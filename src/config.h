@@ -29,6 +29,12 @@
 // Glitter's warm base, 45/255 before the master brightness) round to 0 channel by channel:
 // red goes out below ~6, green appears only at ~10, so colours shift and pixels go dark.
 #define BRIGHTNESS_MIN 8
+
+// Effect tweaks (web UI): speed in % of normal, quantity (density) 0..255.
+#define SPEED_MIN 33
+#define SPEED_MAX 300
+#define DEFAULT_SPEED 100
+#define DEFAULT_DENSITY 128
 #define BRIGHTNESS_SHOW_MS 800  // after a change, show the new level on a plain warm tree
 
 #define FRAME_MS 16  // ~60 fps

@@ -41,6 +41,7 @@
   input[type=range] { flex: 1; accent-color: var(--accent); height: 2rem; }
   .val { min-width: 3.5rem; text-align: right; font-variant-numeric: tabular-nums; }
   .hint { color: var(--muted); font-size: .88rem; margin: .6rem 0 0; }
+  .label { margin: 1rem 0 0; font-size: .95rem; }
   .status { margin: 0 0 .9rem; }
   .detail { color: var(--muted); font-size: .8rem; margin: .4rem 0 0; word-break: break-word; }
   label.check { display: flex; align-items: center; gap: .6rem; margin-top: 1rem; cursor: pointer; }
@@ -71,6 +72,20 @@
   <section class="card">
     <h2>Effekt</h2>
     <div class="effects" id="effects"></div>
+    <p class="label">Hastighet</p>
+    <div class="row">
+      <input type="range" id="speed" min="0" max="100" step="1" aria-label="Hastighet">
+      <span class="val" id="speedVal"></span>
+    </div>
+    <div id="densityBox">
+      <p class="label">Mängd</p>
+      <div class="row">
+        <input type="range" id="density" min="0" max="255" step="1" aria-label="Mängd">
+        <span class="val" id="densityVal"></span>
+      </div>
+      <p class="hint" style="margin-top:0">Hur många lampor som glittrar eller lyser upp samtidigt.</p>
+    </div>
+    <button id="normal" style="margin-top:.6rem">Normal hastighet och mängd</button>
   </section>
 
   <section class="card">
@@ -132,6 +147,12 @@ let uploading = false;
 let brightMin = 8;
 const toBright = p => Math.round(brightMin + (255 - brightMin) * (p / 100) ** 2);
 const toPos = b => Math.round(100 * Math.sqrt(Math.max(0, b - brightMin) / (255 - brightMin)));
+// Speed slider 0..100 -> speedMin..speedMax %, logarithmic, so normal (100 %) sits near the middle.
+let speedMin = 33, speedMax = 300;
+const toSpeed = p => Math.round(speedMin * (speedMax / speedMin) ** (p / 100));
+const toSpeedPos = v => Math.round(100 * Math.log(v / speedMin) / Math.log(speedMax / speedMin));
+const speedText = v => (v / 100).toFixed(1).replace(".", ",") + "×";
+const densityText = d => Math.round(d / 1.28) + " %";  // 128 = normal = 100 %
 
 async function api(path, params) {
   const opt = params ? { method: "POST", headers: { "X-Julgran": "1" }, body: new URLSearchParams(params) }
@@ -170,14 +191,15 @@ function renderEffects(s) {
   const box = $("effects");
   if (box.childElementCount !== s.effects.length) {
     box.textContent = "";
-    s.effects.forEach((name, i) => {
+    s.effects.forEach((e, i) => {
       const b = document.createElement("button");
-      b.textContent = name;
+      b.textContent = e.name;
       b.onclick = () => set({ effect: i }, () => { st.effect = i; renderEffects(st); });
       box.appendChild(b);
     });
   }
   [...box.children].forEach((b, i) => b.setAttribute("aria-pressed", i === s.effect));
+  $("densityBox").hidden = !s.effects[s.effect].density;
 }
 
 function render(s) {
@@ -187,8 +209,15 @@ function render(s) {
   renderEffects(s);
 
   if (s.brightMin) brightMin = s.brightMin;
-  if (Date.now() > dragUntil) $("bright").value = toPos(s.bright);
-  $("brightVal").textContent = s.bright;
+  speedMin = s.speedMin; speedMax = s.speedMax;
+  if (Date.now() > dragUntil) {
+    $("bright").value = toPos(s.bright);
+    $("brightVal").textContent = s.bright;
+    $("speed").value = toSpeedPos(s.speed);
+    $("speedVal").textContent = speedText(s.speed);
+    $("density").value = s.density;
+    $("densityVal").textContent = densityText(s.density);
+  }
 
   const o = s.ota, inProg = o.progress >= 0;
   $("otaText").textContent = o.checking && !inProg ? "Söker efter uppdatering …" : otaText(o, s);
@@ -250,15 +279,22 @@ async function poll() {
   setTimeout(poll, fast ? 1000 : 2500);
 }
 
-let brightTimer = 0, brightLast = 0;
-$("bright").addEventListener("input", () => {
-  const b = toBright(+$("bright").value);
-  $("brightVal").textContent = b;
-  dragUntil = Date.now() + 1500;
-  clearTimeout(brightTimer);
-  const send = () => { brightLast = Date.now(); set({ bright: b }); };
-  if (Date.now() - brightLast > 150) send(); else brightTimer = setTimeout(send, 150);  // at most ~7 per second
-});
+// A slider sends while it moves, at most ~7 times a second, and always its last value.
+function slider(id, param, value, text) {
+  let timer = 0, last = 0;
+  $(id).addEventListener("input", () => {
+    const v = value(+$(id).value);
+    $(id + "Val").textContent = text(v);
+    dragUntil = Date.now() + 1500;
+    clearTimeout(timer);
+    const send = () => { last = Date.now(); set({ [param]: v }); };
+    if (Date.now() - last > 150) send(); else timer = setTimeout(send, 150);
+  });
+}
+slider("bright", "bright", toBright, b => b);
+slider("speed", "speed", toSpeed, speedText);
+slider("density", "density", d => d, densityText);
+$("normal").onclick = () => { dragUntil = 0; set({ speed: 100, density: 128 }); };
 $("check").onclick = async () => {
   $("check").disabled = true;
   $("otaText").textContent = "Söker efter uppdatering …";

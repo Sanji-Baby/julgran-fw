@@ -11,6 +11,13 @@ void setEffect(uint8_t value);
 uint8_t brightness();
 void setBrightness(uint8_t value);
 
+// Effect tweaks (web UI): speed in % (SPEED_MIN..SPEED_MAX, 100 = normal) and quantity
+// (density 0..255, DEFAULT_DENSITY = the original look). Shared by all effects.
+uint16_t speed();
+void setSpeed(uint16_t value);
+uint8_t density();
+void setDensity(uint8_t value);
+
 // OTA channel: false = stable (the default, for the gifted trees), true = beta.
 bool betaChannel();
 void setBetaChannel(bool beta);

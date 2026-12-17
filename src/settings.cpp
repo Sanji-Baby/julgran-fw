@@ -13,6 +13,8 @@ Preferences prefs;
 // Writing to NVS happens only in loop() (main task).
 std::atomic<uint8_t> curEffect{0};
 std::atomic<uint8_t> curBrightness{DEFAULT_BRIGHTNESS};
+std::atomic<uint16_t> curSpeed{DEFAULT_SPEED};
+std::atomic<uint8_t> curDensity{DEFAULT_DENSITY};
 std::atomic<bool> curBeta{false};
 std::atomic<bool> curAuto{true};
 std::atomic<bool> dirty{false};
@@ -32,6 +34,11 @@ void begin() {
   curBrightness = prefs.getUChar("bright", DEFAULT_BRIGHTNESS);
   curBeta = prefs.getBool("beta", false);
   curAuto = prefs.getBool("autoupd", true);
+  // Added in 1.1.0: absent on trees that updated from 1.0.x (isKey first, or Preferences
+  // logs an error for the missing key on every boot).
+  uint16_t sp = prefs.isKey("speed") ? prefs.getUShort("speed", DEFAULT_SPEED) : DEFAULT_SPEED;
+  curSpeed = sp < SPEED_MIN || sp > SPEED_MAX ? DEFAULT_SPEED : sp;
+  curDensity = prefs.isKey("density") ? prefs.getUChar("density", DEFAULT_DENSITY) : DEFAULT_DENSITY;
 }
 
 void loop(uint32_t now) {
@@ -39,6 +46,8 @@ void loop(uint32_t now) {
     dirty = false;
     prefs.putUChar("effect", curEffect);
     prefs.putUChar("bright", curBrightness);
+    prefs.putUShort("speed", curSpeed);
+    prefs.putUChar("density", curDensity);
     prefs.putBool("beta", curBeta);
     prefs.putBool("autoupd", curAuto);
   }
@@ -56,6 +65,22 @@ uint8_t brightness() { return curBrightness; }
 void setBrightness(uint8_t value) {
   if (value != curBrightness) {
     curBrightness = value;
+    markDirty();
+  }
+}
+
+uint16_t speed() { return curSpeed; }
+void setSpeed(uint16_t value) {
+  if (value != curSpeed) {
+    curSpeed = value;
+    markDirty();
+  }
+}
+
+uint8_t density() { return curDensity; }
+void setDensity(uint8_t value) {
+  if (value != curDensity) {
+    curDensity = value;
     markDirty();
   }
 }
@@ -81,6 +106,8 @@ void factoryReset() {
   dirty = false;
   curEffect = 0;
   curBrightness = DEFAULT_BRIGHTNESS;
+  curSpeed = DEFAULT_SPEED;
+  curDensity = DEFAULT_DENSITY;
   curBeta = false;
   curAuto = true;
 }
