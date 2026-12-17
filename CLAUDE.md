@@ -36,7 +36,7 @@ The original hardware design notes live in Stefan's claude.ai project ("Christma
   - Run pio as `~/.platformio-julgran/penv/Scripts/pio.exe` (Windows).
   - Run builds from **PowerShell, not Git Bash**: ESP-IDF's tool installer refuses MSys/Mingw. Unset `MSYSTEM` if it is set.
 - Envs: `julgran` (the firmware) and `hwtest` (`hwtest/main.cpp`, hardware test for a new board: chain walk, colours, groups, step, soak; serial keys 1–5, n, space, +/-, . ,).
-- Board: `esp32-c3-devkitm-1`. Serial over native USB: `-DARDUINO_USB_MODE=1 -DARDUINO_USB_CDC_ON_BOOT=1`. The board shows up as COM3 or COM4 (VID 303A); another board, or the same one after a restart, can get a new number, so check `[System.IO.Ports.SerialPort]::GetPortNames()`. The USB serial number is the board's MAC, which tells boards apart (Stefan's tree: `julgran-d8e0`).
+- Board: `esp32-c3-devkitm-1`. Serial over native USB: `-DARDUINO_USB_MODE=1 -DARDUINO_USB_CDC_ON_BOOT=1`. The board shows up as COM3 or COM4 (VID 303A); another board, or the same one after a restart, can get a new number, so check `[System.IO.Ports.SerialPort]::GetPortNames()`. The USB serial number is the board's MAC, which tells boards apart (the first test tree was `julgran-d8e0`).
 - **Custom `partitions.csv`** (2 × 1920 KB OTA slots + nvs + otadata + coredump). It cannot be changed later via OTA. Firmware with WiFi, TLS, OTA and the web UI is ~1.46 MB (74 %).
 - Build number: `-DFW_BUILD=<int>` / `-DFW_VERSION="x.y.z"` via `PLATFORMIO_BUILD_FLAGS` from CI; local builds are `0` / `"dev"`. OTA compares the integer.
 - Swedish portal texts: `include/wm_strings_sv.h` via `-DWM_STRINGS_FILE` (+ `-Iinclude`, because libraries don't see `include/` otherwise).
@@ -77,7 +77,7 @@ Still to test: Install from another computer, a real power pull mid-download (th
 - Builds used so far: 100, 101 (banned on Stefan's board by the crash test, a normal build otherwise), 102, 103, 104, 105, 106 (web UI), 110 (1.1.0: speed/quantity, Stilla), 111 (1.1.1: coverage slider "Tända lampor"). **Stable = beta = 111** (promoted 2026-12-18, the build the 12 trees get).
 
 ## Serial console (USB, next to Improv; lowercase lines)
-`info` (firmware, OTA state, bad_builds, WiFi, IP, web UI and upload lock, fps and longest frame gap since the last info), `ota` (check now), `channel beta|stable`, `auto on|off`, `still on|off` (steady warm-white test picture), `crash` (abort, for the rollback test). Stefan's board is on beta.
+`info` (firmware, OTA state, bad_builds, WiFi, IP, web UI and upload lock, fps and longest frame gap since the last info), `ota` (check now), `channel beta|stable`, `auto on|off`, `still on|off` (steady warm-white test picture), `crash` (abort, for the rollback test). Stefan's first test tree (`julgran-d8e0`) is factory reset and given away (2026-12-18); a new test tree will be set up later and needs `channel beta` (console or #avancerat), since a fresh install always starts on stable.
 
 Repo: github.com/Sanji-Baby/julgran-fw (public). Commit identity is set per repo to the GitHub noreply address; never commit with Stefan's work email.
 
