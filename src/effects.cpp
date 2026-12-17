@@ -141,6 +141,8 @@ void holdOverlay(uint32_t heldMs) {
   for (uint8_t i = 0; i < TREE_LEDS; i++) leds[i] = PIXEL_Y[i] <= level ? fill : rest;
 }
 
+void plainWarm() { fill_solid(leds, TREE_LEDS, WARM); }
+
 void blinkAll(CRGB color, uint32_t elapsedMs) {
   fill_solid(leds, TREE_LEDS, (elapsedMs / 250) % 2 ? CRGB::Black : color);
 }

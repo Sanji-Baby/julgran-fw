@@ -1,7 +1,8 @@
 // julgran-fw — firmware for the Julgran-PCB
 //
-// v1.0 so far: LED effects, power limit, button (short = next effect, 3 s = setup mode,
-// 10 s = factory reset), settings in NVS, OTA rollback confirmation.
+// v1.0 so far: LED effects, power limit, button (click = next effect, double-click = next
+// brightness level, 3 s = setup mode, 10 s = factory reset), settings in NVS, OTA rollback
+// confirmation.
 // Still to come: WiFi setup (AP + Improv), OTA pull from GitHub Pages, web UI.
 //
 // Rules: the tree must work with no WiFi ever configured, and loop() never blocks.
@@ -23,10 +24,33 @@ bool resetting = false;  // factory reset: blink red, restart once the button is
 uint32_t resetAt = 0;
 constexpr uint32_t RESET_BLINK_MS = 2000;
 
+const uint8_t LEVELS[] = BRIGHTNESS_LEVELS;
+constexpr uint8_t NUM_LEVELS = sizeof(LEVELS);
+uint32_t levelShownAt = 0;
+bool levelShowing = false;
+
 void nextEffect() {
   effect = (effect + 1) % Effects::count();
   Settings::setEffect(effect);
   log_i("effect %u: %s", effect, Effects::name(effect));
+}
+
+// Next level above the current brightness, wrapping from max back to the lowest.
+// A brightness set elsewhere (web UI later) that sits between levels goes to the next one up.
+void nextBrightness(uint32_t now) {
+  uint8_t cur = Settings::brightness();
+  uint8_t next = LEVELS[0];
+  for (uint8_t k = 0; k < NUM_LEVELS; k++) {
+    if (LEVELS[k] > cur) {
+      next = LEVELS[k];
+      break;
+    }
+  }
+  Settings::setBrightness(next);
+  FastLED.setBrightness(next);
+  levelShowing = true;
+  levelShownAt = now;
+  log_i("brightness %u/255", next);
 }
 
 void openSetupMode(uint32_t now) {
@@ -67,6 +91,9 @@ void loop() {
     case ButtonEvent::Short:
       if (!resetting) nextEffect();
       break;
+    case ButtonEvent::Double:
+      if (!resetting) nextBrightness(now);
+      break;
     case ButtonEvent::Setup:
       if (!resetting) openSetupMode(now);
       break;
@@ -92,7 +119,9 @@ void loop() {
     if (resetting) {
       Effects::blinkAll(CRGB::Red, now - resetAt);
     } else {
-      Effects::render(effect, now);
+      if (levelShowing && now - levelShownAt >= BRIGHTNESS_SHOW_MS) levelShowing = false;
+      if (levelShowing) Effects::plainWarm();  // shows the new brightness level clearly
+      else Effects::render(effect, now);
       Effects::holdOverlay(Button::heldMs(now));
     }
     Status::render(now);

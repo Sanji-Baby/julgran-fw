@@ -20,12 +20,19 @@
 #define POWER_VOLTS 5
 #define POWER_LIMIT_MA 2000
 
-#define DEFAULT_BRIGHTNESS 160
+// Master brightness levels, stepped by a double-click (low -> ... -> max -> low).
+// Picked on the first real board (2026-12-17): the LEDs are very bright, 32 already
+// overpowers the silkscreen. Levels double so each step looks like a clear change.
+#define BRIGHTNESS_LEVELS {8, 16, 32, 64}
+#define DEFAULT_BRIGHTNESS 16
+#define BRIGHTNESS_SHOW_MS 800  // after a change, show the new level on a plain warm tree
+
 #define FRAME_MS 16  // ~60 fps
 
 // Button timing (docs/firmware-plan.md)
 #define BTN_DEBOUNCE_MS 30
 #define BTN_SHORT_MAX_MS 1000
+#define BTN_DOUBLE_GAP_MS 300  // max gap between the clicks of a double-click
 #define BTN_SETUP_MS 3000
 #define BTN_RESET_MS 10000
 

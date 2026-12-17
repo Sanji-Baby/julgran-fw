@@ -207,8 +207,14 @@ void pollSerial() {
     else if (c == 'n') startTest((test + 1) % NUM_TESTS);
     else if (c == ' ') togglePause();
     else if (c == '+' || c == '-') {
-      int b = brightness + (c == '+' ? 16 : -16);
-      brightness = constrain(b, 4, 255);
+      // Fine steps at the dim end, where the default will be picked
+      static const uint8_t LADDER[] = {4, 6, 8, 12, 16, 20, 24, 32, 40, 48, 64, 96, 128, 192, 255};
+      constexpr int N = sizeof(LADDER);
+      int k = 0;
+      while (k < N - 1 && LADDER[k] < brightness) k++;  // first step >= current
+      if (c == '+') k = (LADDER[k] > brightness) ? k : min(k + 1, N - 1);
+      else k = max(k - 1, 0);
+      brightness = LADDER[k];
       FastLED.setBrightness(brightness);
       Serial.printf("brightness %u/255\n", brightness);
     } else if (c == '.' || c == ',') {

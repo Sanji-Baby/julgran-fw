@@ -13,6 +13,9 @@ void render(uint8_t index, uint32_t now);
 // bottom up to 3 s (setup mode), then red fills over the blue up to 10 s (factory reset).
 void holdOverlay(uint32_t heldMs);
 
+// Whole tree in steady warm white (used to show a new brightness level).
+void plainWarm();
+
 // Whole tree blinking in one colour (used for the factory reset).
 void blinkAll(CRGB color, uint32_t elapsedMs);
 }

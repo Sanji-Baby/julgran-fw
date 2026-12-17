@@ -4,7 +4,8 @@
 
 enum class ButtonEvent : uint8_t {
   None,
-  Short,         // released before 1 s: next effect
+  Short,         // one click (released before 1 s, no second click follows): next effect
+  Double,        // two clicks within BTN_DOUBLE_GAP_MS: next brightness level
   Setup,         // released between 3 s and 10 s: open setup mode
   FactoryReset,  // fires while still held, at 10 s
 };
