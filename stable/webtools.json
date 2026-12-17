@@ -1,13 +1,13 @@
 {
   "name": "Julgran",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "new_install_prompt_erase": true,
   "builds": [
     {
       "chipFamily": "ESP32-C3",
       "parts": [
         {
-          "path": "https://sanji-baby.github.io/julgran-fw/fw/julgran-103-factory.bin",
+          "path": "https://sanji-baby.github.io/julgran-fw/fw/julgran-104-factory.bin",
           "offset": 0
         }
       ]

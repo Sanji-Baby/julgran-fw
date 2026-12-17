@@ -1,6 +1,6 @@
 {
-  "build": 103,
-  "version": "1.0.3",
-  "url": "https://sanji-baby.github.io/julgran-fw/fw/julgran-103.bin",
-  "notes": "Rollback: bara riktiga krascher spärrar en version"
+  "build": 104,
+  "version": "1.0.4",
+  "url": "https://sanji-baby.github.io/julgran-fw/fw/julgran-104.bin",
+  "notes": "Bildstatistik, ingen trasig Visit device-länk"
 }
