@@ -60,16 +60,19 @@ v1.0 priorities from `docs/firmware-plan.md`:
 4. ✅ Release/promote workflows and the ESP Web Tools page (see "Releases"). Still to test: **Install** (flashing) from the page, ideally from another computer.
 5. ⏳ Web UI in STA mode (effect, brightness slider, version/build, "check for update", auto-update on/off, channel (hidden), manual `.bin` upload only for 5 min after a button press).
 
-Not yet checked by eye: flicker with WiFi active (ask Stefan). Real power pull mid-download (the USB reset test covers the same code path).
+**Flicker (2026-12-17):** Stefan saw a faint flicker, mostly on the stars. The steady test picture (`still on`) was calm, so the RMT output is clean with WiFi active. The cause was slow fades: at master brightness 16 a channel has ~16 levels, and a slow fade steps visibly on the tiny star LEDs. Rule for effects: **no slow fades over a small range on the stars**; use steady light plus quick twinkles (`starTwinkle()` in `effects.cpp`). In 1.0.5 for Klassisk and Snöfall; Stefan has not yet confirmed it looks right. FastLED switches temporal dithering off by itself below 100 fps (we run at 62), so dithering is not the cause.
+- Theoretical risk, not seen: `CONFIG_RMT_TX_ISR_CACHE_SAFE` is off in the precompiled core, so the RMT ISR is blocked during flash writes (OTA download, NVS writes from another task). It could give a garbled frame. During OTA the tree shows the static green fill, so it would hardly show. A fix would be a mutex between `esp_https_ota_perform()` and `FastLED.show()`.
+
+Still to test: Install from the Web Tools page (ideally from another computer), a real power pull mid-download (the USB reset test covers the same code path).
 
 ## Releases (GitHub Pages, branch `gh-pages`, https://sanji-baby.github.io/julgran-fw/)
 - `git tag -a v1.0.5 -m "<notes, Swedish>" && git push origin v1.0.5` → `release.yml` builds with `FW_BUILD = X*100 + Y*10 + Z` (so Y and Z must be 0–9) and publishes `fw/julgran-<b>.bin`, `-factory.bin`, `.json`, `-webtools.json` and `beta/manifest.json` + `beta/webtools.json`. Takes ~4 min, then ~1 min for Pages.
 - `gh workflow run promote.yml` (current beta) or `-f build=104` → `stable/`. Trees only install a build newer than their own, so promoting an older build only stops trees that have not updated yet.
 - `site.yml` republishes `web/` (the Swedish Web Tools page, `#beta` for the beta channel) when it changes on main.
-- Builds used so far: 100, 101 (banned on Stefan's board by the crash test, a normal build otherwise), 102, 103, 104. Stable = 104.
+- Builds used so far: 100, 101 (banned on Stefan's board by the crash test, a normal build otherwise), 102, 103, 104, 105. **Stable = 104, beta = 105** (promote 105 once Stefan approves the star twinkles).
 
 ## Serial console (USB, next to Improv; lowercase lines)
-`info` (firmware, OTA state, bad_builds, WiFi, IP, fps and longest frame gap since the last info), `ota` (check now), `channel beta|stable`, `auto on|off`, `crash` (abort, for the rollback test). Stefan's board is on beta.
+`info` (firmware, OTA state, bad_builds, WiFi, IP, fps and longest frame gap since the last info), `ota` (check now), `channel beta|stable`, `auto on|off`, `still on|off` (steady warm-white test picture), `crash` (abort, for the rollback test). Stefan's board is on beta.
 
 Repo: github.com/Sanji-Baby/julgran-fw (public). Commit identity is set per repo to the GitHub noreply address; never commit with Stefan's work email.
 

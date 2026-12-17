@@ -120,7 +120,7 @@ HTTPS med certifikatvalidering mot github.io räcker. Secure boot eller firmware
 - [x] Uppdatering v1 → v2 över WiFi fungerar (2026-12-17: 100 → 102, dev → 103 → 104, ca 16 s)
 - [x] Dra ur strömmen mitt i nedladdningen → bootar gamla versionen (2026-12-17: chip-reset via USB vid 50 %; den gamla versionen startade och laddade ned igen efter 60 s. Ett riktigt strömavbrott återstår.)
 - [x] Medvetet kraschande build → rollback, och den installeras inte igen (2026-12-17: build 101 kraschad med konsolkommandot `crash` före bekräftelse, hamnade i `bad_builds` och hoppades över)
-- [ ] Alla 4 LED-kedjor OK med WiFi aktivt (inget flimmer)
+- [x] Alla 4 LED-kedjor OK med WiFi aktivt (inget flimmer) (2026-12-17: stillbild med `still on` helt lugn med WiFi på; det svaga flimret på stjärnorna kom från långsamma toningar vid ljusstyrka 16, ersatta med snabba glittringar i 1.0.5)
 - [ ] Improv via ESP Web Tools-sidan från en annan dator (2026-12-17: WiFi via sidan fungerar från Stefans dator; Install och annan dator återstår)
 - [ ] Knapp: kort, 3 s, 10 s, samt "hålls vid ström på"
 
