@@ -251,7 +251,9 @@ void imRpc(improv::Command c, const std::vector<std::string>& datum) {
   imSend(improv::TYPE_RPC_RESPONSE, v.data(), v.size());
 }
 
-std::string deviceUrl() { return std::string("http://") + WiFi.localIP().toString().c_str() + "/"; }
+// The URL ESP Web Tools shows as "Visit device". Empty until the tree serves a web UI in
+// STA mode (v1.0 item 5): a link to a page that is not there gives "connection refused".
+std::vector<std::string> deviceUrl() { return {}; }
 
 void imScan() {
   closePortal("USB setup");
@@ -284,7 +286,7 @@ void imConnect(const std::string& ssid, const std::string& pass) {
   if (connected()) {
     goOnline(millis());
     imState(improv::STATE_PROVISIONED);
-    imRpc(improv::WIFI_SETTINGS, {deviceUrl()});
+    imRpc(improv::WIFI_SETTINGS, deviceUrl());
   } else {
     log_w("Improv: could not connect to '%s'", ssid.c_str());
     goOffline(millis());
@@ -298,7 +300,7 @@ bool imCommand(improv::ImprovCommand cmd) {
     case improv::GET_CURRENT_STATE:
       if (connected()) {
         imState(improv::STATE_PROVISIONED);
-        imRpc(improv::GET_CURRENT_STATE, {deviceUrl()});
+        imRpc(improv::GET_CURRENT_STATE, deviceUrl());
       } else {
         imState(improv::STATE_AUTHORIZED);
       }
