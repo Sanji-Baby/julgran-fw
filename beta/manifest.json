@@ -1,6 +1,6 @@
 {
-  "build": 101,
-  "version": "1.0.1",
-  "url": "https://sanji-baby.github.io/julgran-fw/fw/julgran-101.bin",
-  "notes": "Rollback-test"
+  "build": 102,
+  "version": "1.0.2",
+  "url": "https://sanji-baby.github.io/julgran-fw/fw/julgran-102.bin",
+  "notes": "Mindre brus i loggen"
 }
