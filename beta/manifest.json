@@ -1,6 +1,6 @@
 {
-  "build": 100,
-  "version": "1.0.0",
-  "url": "https://sanji-baby.github.io/julgran-fw/fw/julgran-100.bin",
-  "notes": "Första versionen med OTA"
+  "build": 101,
+  "version": "1.0.1",
+  "url": "https://sanji-baby.github.io/julgran-fw/fw/julgran-101.bin",
+  "notes": "Rollback-test"
 }
