@@ -52,7 +52,7 @@ The original hardware design notes live in Stefan's claude.ai project ("Christma
 - WiFiManager always registers `/update`, `/u` and `/erase`; `net.cpp` blocks them on the open AP by registering 403 handlers first (`setWebServerCallback`).
 
 ## Status (2026-12-18)
-12 trees are to be flashed on 2026-12-18 with the build promoted to stable (1.0.6, or 1.1.0 if Stefan approves Stilla and the sliders). A tree that never gets WiFi keeps that image forever.
+12 trees are flashed on 2026-12-18 with stable 1.1.1 (build 111) from the Web Tools page. One new tree got 1.0.4 before that (updates itself on WiFi). A tree that never gets WiFi keeps that image forever.
 
 v1.0 priorities from `docs/firmware-plan.md`:
 1. ✅ LED effects (6 since 1.1.0: Klassisk, Färgglad, Regnbåge, Glitter, Snöfall, Stilla; all run on an effect clock scaled by Settings speed 33–300 %, and twinkle/sparkle counts follow Settings density, 128 = the original look), power limit, button: click = next effect, double-click = brightness, 3 s = setup AP, 10 s = factory reset with bottom-up hold feedback. NVS settings. Rollback confirmation after 60 s (`health.cpp`). Tested on the board.
@@ -74,7 +74,7 @@ Still to test: Install from another computer, a real power pull mid-download (th
 - `git tag -a v1.0.5 -m "<notes, Swedish>" && git push origin v1.0.5` → `release.yml` builds with `FW_BUILD = X*100 + Y*10 + Z` (so Y and Z must be 0–9) and publishes `fw/julgran-<b>.bin`, `-factory.bin`, `.json`, `-webtools.json` and `beta/manifest.json` + `beta/webtools.json`. Takes ~4 min, then ~1 min for Pages.
 - `gh workflow run promote.yml` (current beta) or `-f build=104` → `stable/`. Trees only install a build newer than their own, so promoting an older build only stops trees that have not updated yet.
 - `site.yml` republishes `web/` (the Swedish Web Tools page, `#beta` for the beta channel) when it changes on main.
-- Builds used so far: 100, 101 (banned on Stefan's board by the crash test, a normal build otherwise), 102, 103, 104, 105, 106 (web UI), 110 (1.1.0: speed/quantity, Stilla). **Stable = 104, beta = 110.** Next: promote 106 or 110 to stable before the 12 trees are flashed.
+- Builds used so far: 100, 101 (banned on Stefan's board by the crash test, a normal build otherwise), 102, 103, 104, 105, 106 (web UI), 110 (1.1.0: speed/quantity, Stilla), 111 (1.1.1: coverage slider "Tända lampor"). **Stable = beta = 111** (promoted 2026-12-18, the build the 12 trees get).
 
 ## Serial console (USB, next to Improv; lowercase lines)
 `info` (firmware, OTA state, bad_builds, WiFi, IP, web UI and upload lock, fps and longest frame gap since the last info), `ota` (check now), `channel beta|stable`, `auto on|off`, `still on|off` (steady warm-white test picture), `crash` (abort, for the rollback test). Stefan's board is on beta.

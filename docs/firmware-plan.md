@@ -96,6 +96,8 @@ HTTPS med certifikatvalidering mot github.io räcker. Secure boot eller firmware
   - Kortet har ingen RTC eller backupbatteri: efter ett strömavbrott vet granen klockan först när den har fått tid via NTP, alltså bara med WiFi. Tills dess (och på granar utan WiFi) lyser den som vanligt. Den ska aldrig vara släckt för att klockan är okänd.
   - Avstängd = alla LED:ar svarta, men WiFi, webb-UI och OTA fortsätter. Ett knapptryck tänder granen fram till nästa "släck"-tid.
   - Tider över midnatt (t.ex. tänd 16:00, släck 01:00) måste fungera. Sommar- och vintertid följer TZ-strängen ovan.
+- **Slumpa tända lampor (Stefans önskemål 2026-12-18), senare via OTA:** en kryssruta "Slumpa" vid reglaget "Tända lampor" (1.1.1). Utan den lyser alltid samma lampor (vid 25 % alltid lampa 1 av 4 i varje slinga). Med den byter det vilken lampa i gruppen som lyser, t.ex. 1, 4, 3, 2, 4, 1 … i stället för 1, 1, 1, 1, så att ljuset vandrar men andelen är densamma.
+  - Idé: lägg en förskjutning per grupp (slinga/kulgrupp) på rangordningen i `litRank` och byt den med några sekunders mellanrum (följer hastighetsreglaget). Bytet ska gå mjukt eller snabbt, inte med långsamma toningar på låg nivå (se flimmerregeln i CLAUDE.md).
 - Senare via OTA, Stefans önskemål 2026-12-17 (inställningar i webb-UI:t, kanske också ny standardeffekt):
   1. **Hastighet:** hur fort effekterna växlar och rör sig.
   2. **Täthet:** hur många LED:ar som lyser samtidigt. Alla behöver inte vara tända, t.ex. en stjärna i taget som blinkar svagt, sedan nästa, osv.
