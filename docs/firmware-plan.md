@@ -108,20 +108,20 @@ HTTPS med certifikatvalidering mot github.io räcker. Secure boot eller firmware
 ## Prioritering före jul
 **Måste finnas i v1.0, före flashning av alla 25:**
 1. LED-effekter + strömgräns + knapp (kort tryck = byt effekt, dubbelklick = ljusstyrka) ✅ klart 2026-12-17, testat på första kortet
-2. WiFi-setup: AP + Improv + fabriksåterställning
-3. OTA pull från Pages + rollback + `bad_builds`
-4. ESP Web Tools-sidan uppe (nödutgång)
+2. WiFi-setup: AP + Improv + fabriksåterställning ✅ klart 2026-12-17
+3. OTA pull från Pages + rollback + `bad_builds` ✅ klart 2026-12-17
+4. ESP Web Tools-sidan uppe (nödutgång) ✅ uppe 2026-12-17, Install återstår att testa
 
 **Kan komma via OTA efter jul:** snyggare UI, schema, nya effekter, ljud.
 
 ## Testlista innan utdelning
 - [ ] Ingen WiFi någonsin → granen lyser, AP försvinner efter 5 min
-- [ ] Fel lösenord → OFFLINE, granen påverkas inte
-- [ ] Uppdatering v1 → v2 över WiFi fungerar
-- [ ] Dra ur strömmen mitt i nedladdningen → bootar gamla versionen
-- [ ] Medvetet kraschande build → rollback, och den installeras inte igen
+- [x] Fel lösenord → OFFLINE, granen påverkas inte (2026-12-17: via Improv, granen höll 62 fps)
+- [x] Uppdatering v1 → v2 över WiFi fungerar (2026-12-17: 100 → 102, dev → 103 → 104, ca 16 s)
+- [x] Dra ur strömmen mitt i nedladdningen → bootar gamla versionen (2026-12-17: chip-reset via USB vid 50 %; den gamla versionen startade och laddade ned igen efter 60 s. Ett riktigt strömavbrott återstår.)
+- [x] Medvetet kraschande build → rollback, och den installeras inte igen (2026-12-17: build 101 kraschad med konsolkommandot `crash` före bekräftelse, hamnade i `bad_builds` och hoppades över)
 - [ ] Alla 4 LED-kedjor OK med WiFi aktivt (inget flimmer)
-- [ ] Improv via ESP Web Tools-sidan från en annan dator
+- [ ] Improv via ESP Web Tools-sidan från en annan dator (2026-12-17: WiFi via sidan fungerar från Stefans dator; Install och annan dator återstår)
 - [ ] Knapp: kort, 3 s, 10 s, samt "hålls vid ström på"
 
 ## Mottagarinstruktion (utkast, kort nog för ett kort i lådan)

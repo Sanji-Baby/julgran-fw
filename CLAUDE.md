@@ -30,20 +30,22 @@ The original hardware design notes live in Stefan's claude.ai project ("Christma
 
 ## Toolchain
 - **pioarduino** platform `55.03.313` (Arduino-ESP32 core 3.3.13, ESP-IDF 5.5), pinned in `platformio.ini`. PlatformIO's own espressif32 platform only has core 2.x; core 4.x was judged too new.
-- Libraries: FastLED 3.10.10, tzapu/WiFiManager 2.0.17, improv/Improv 1.2.7 (official SDK, framing only; the WiFi side is ours in `src/net.cpp`). Still to add: WebServer UI, `esp_https_ota`.
+- Libraries: FastLED 3.10.10, tzapu/WiFiManager 2.0.17, improv/Improv 1.2.7 (official SDK, framing only; the WiFi side is ours in `src/net.cpp`). ESP-IDF `esp_https_ota` / `esp_http_client` / `esp_crt_bundle` straight from the core. Still to add: WebServer UI.
 - **Separate PlatformIO core:** `[platformio] core_dir = ~/.platformio-julgran` with its own venv. Stefan's shared `~/.platformio` (other projects, ESP8266) must stay untouched: pioarduino installs its own fork of PlatformIO core into whatever penv runs it, and that broke the shared one once.
   - Run pio as `~/.platformio-julgran/penv/Scripts/pio.exe` (Windows).
   - Run builds from **PowerShell, not Git Bash**: ESP-IDF's tool installer refuses MSys/Mingw. Unset `MSYSTEM` if it is set.
 - Envs: `julgran` (the firmware) and `hwtest` (`hwtest/main.cpp`, hardware test for a new board: chain walk, colours, groups, step, soak; serial keys 1–5, n, space, +/-, . ,).
 - Board: `esp32-c3-devkitm-1`. Serial over native USB: `-DARDUINO_USB_MODE=1 -DARDUINO_USB_CDC_ON_BOOT=1`. The board shows up as COM3 (VID 303A).
-- **Custom `partitions.csv`** (2 × 1920 KB OTA slots + nvs + otadata + coredump). It cannot be changed later via OTA. Firmware with WiFi is ~1.2 MB (63 %).
+- **Custom `partitions.csv`** (2 × 1920 KB OTA slots + nvs + otadata + coredump). It cannot be changed later via OTA. Firmware with WiFi, TLS and OTA is ~1.44 MB (73 %).
 - Build number: `-DFW_BUILD=<int>` / `-DFW_VERSION="x.y.z"` via `PLATFORMIO_BUILD_FLAGS` from CI; local builds are `0` / `"dev"`. OTA compares the integer.
 - Swedish portal texts: `include/wm_strings_sv.h` via `-DWM_STRINGS_FILE` (+ `-Iinclude`, because libraries don't see `include/` otherwise).
 
 ## Gotchas found so far
 - If the board was plugged in with BOOT held, it stays in ROM download mode after flashing (no serial output) until RESET is pressed.
-- Boot log lines are lost: the USB port re-enumerates on reset and `Serial.setTxTimeoutMs(0)` drops output while no host is listening. Probe the running firmware instead, e.g. with an Improv request (GET_CURRENT_STATE returns the IP).
+- Boot log lines are lost: the USB port re-enumerates on reset and `Serial.setTxTimeoutMs(0)` drops output while no host is listening. Probe the running firmware instead with the console: `info` (see below).
 - Open the serial port with DTR and RTS **released** (pyserial `dtr=False, rts=False` before `open()`), or the C3 can be held in reset.
+- To reset the C3 from a script: RTS=1 with DTR=0, then RTS=0. On Windows (usbser.sys) write DTR after each RTS change, or the new RTS state is never sent.
+- PowerShell mangles double quotes in `python -c "..."`: put test scripts in a file.
 - FastLED 3.10 keeps lib8tion helpers in namespace `fl` (e.g. `fl::dim8_video`).
 - WiFiManager blocks with `delay()` while connecting and closing the AP. That is why all networking runs in its own FreeRTOS task (`net.cpp`), and `loop()` yields 1 ms per pass.
 - WiFiManager always registers `/update`, `/u` and `/erase`; `net.cpp` blocks them on the open AP by registering 403 handlers first (`setWebServerCallback`).
@@ -51,11 +53,23 @@ The original hardware design notes live in Stefan's claude.ai project ("Christma
 ## Status (2026-12-17)
 v1.0 priorities from `docs/firmware-plan.md`:
 1. ✅ LED effects (5), power limit, button: click = next effect, double-click = brightness, 3 s = setup AP, 10 s = factory reset with bottom-up hold feedback. NVS settings. Rollback confirmation after 60 s (`health.cpp`). Tested on the board.
-2. ✅ WiFi: background connect (20 s, retry every 5 min); no WiFi saved → setup AP `Julgran-XXXX` for 5 min after power-on; 3 s → 10 min; AP closes 60 s after a successful save; Swedish captive portal; Improv over USB; mDNS `julgran-xxxx.local`; status LED: green 3 s on connect, blue pulse while the AP is open, red blink on reset. Phone setup and reconnect after reboot tested on the board.
-   - Not yet tested: Improv scan/connect from an ESP Web Tools page, factory reset erasing WiFi, wrong password → OFFLINE, LED flicker with WiFi active.
-3. ⏳ OTA pull from GitHub Pages + `bad_builds` + release workflow (GitHub Action on tag).
-4. ⏳ ESP Web Tools page on GitHub Pages (USB recovery and Improv).
-5. ⏳ Web UI in STA mode (effect, brightness slider, version/build, "check for update", auto-update on/off, manual `.bin` upload only for 5 min after a button press).
+2. ✅ WiFi: background connect (20 s, retry every 5 min); no WiFi saved → setup AP `Julgran-XXXX` for 5 min after power-on; 3 s → 10 min; AP closes 60 s after a successful save; Swedish captive portal; Improv over USB; mDNS `julgran-xxxx.local`; status LED: green 3 s on connect, blue pulse while the AP is open, red blink on reset. Tested on the board: phone setup, reconnect after reboot, Improv connect from the Web Tools page, factory reset erases WiFi (settings back to default, `bad_builds` kept), wrong password → OFFLINE with the tree at a steady 62 fps.
+   - Improv sends **no device URL** (ESP Web Tools' "Visit device" pointed at a port 80 that nothing serves). Put `deviceUrl()` in `net.cpp` back once the web UI exists.
+3. ✅ OTA pull (`ota.cpp`, own task): check 60 s after online, then 22–26 h; 1 h after a failure; skipped while the setup AP is open or the running image is unconfirmed. `esp_https_ota` + cert bundle, ~16 s for 1.5 MB, green bottom-up fill at brightness ≤ 16. NVS namespace `ota` (survives factory reset): `bad`, `trying`, `retried`. Rollback rule: a build that rolls back after a PANIC/WDT/BROWNOUT/LOCKUP reset is banned at once; any other reset in its first minute (power cut, RESET, USB reset) gets one more try. Loop WDT on, so a hung `loop()` rolls back too. Tested on the board: dev → 100 → 102, crash before confirm → rollback + banned + skipped, reset at 50 % of a download → old build boots and retries, USB reset of a new build → one more try → installed.
+   - During a download the tree drops to ~36 fps (longest gap ~77 ms: flash writes stall the single core). Normal running with WiFi: 62 fps, gaps ≤ 47 ms.
+4. ✅ Release/promote workflows and the ESP Web Tools page (see "Releases"). Still to test: **Install** (flashing) from the page, ideally from another computer.
+5. ⏳ Web UI in STA mode (effect, brightness slider, version/build, "check for update", auto-update on/off, channel (hidden), manual `.bin` upload only for 5 min after a button press).
+
+Not yet checked by eye: flicker with WiFi active (ask Stefan). Real power pull mid-download (the USB reset test covers the same code path).
+
+## Releases (GitHub Pages, branch `gh-pages`, https://sanji-baby.github.io/julgran-fw/)
+- `git tag -a v1.0.5 -m "<notes, Swedish>" && git push origin v1.0.5` → `release.yml` builds with `FW_BUILD = X*100 + Y*10 + Z` (so Y and Z must be 0–9) and publishes `fw/julgran-<b>.bin`, `-factory.bin`, `.json`, `-webtools.json` and `beta/manifest.json` + `beta/webtools.json`. Takes ~4 min, then ~1 min for Pages.
+- `gh workflow run promote.yml` (current beta) or `-f build=104` → `stable/`. Trees only install a build newer than their own, so promoting an older build only stops trees that have not updated yet.
+- `site.yml` republishes `web/` (the Swedish Web Tools page, `#beta` for the beta channel) when it changes on main.
+- Builds used so far: 100, 101 (banned on Stefan's board by the crash test, a normal build otherwise), 102, 103, 104. Stable = 104.
+
+## Serial console (USB, next to Improv; lowercase lines)
+`info` (firmware, OTA state, bad_builds, WiFi, IP, fps and longest frame gap since the last info), `ota` (check now), `channel beta|stable`, `auto on|off`, `crash` (abort, for the rollback test). Stefan's board is on beta.
 
 Repo: github.com/Sanji-Baby/julgran-fw (public). Commit identity is set per repo to the GitHub noreply address; never commit with Stefan's work email.
 
