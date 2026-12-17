@@ -92,6 +92,14 @@ HTTPS med certifikatvalidering mot github.io räcker. Secure boot eller firmware
 ## Webb-UI (ONLINE), v1 minimal
 - Effekt, ljusstyrka, version/build, "Sök uppdatering", auto-uppdatering på/av (standard: **på**), kanal (dold).
 - Senare via OTA: schema på/av (NTP + `CET-1CEST,M3.5.0,M10.5.0/3`), fler effekter, högtalare.
+- Senare via OTA, Stefans önskemål 2026-12-17 (inställningar i webb-UI:t, kanske också ny standardeffekt):
+  1. **Hastighet:** hur fort effekterna växlar och rör sig.
+  2. **Täthet:** hur många LED:ar som lyser samtidigt. Alla behöver inte vara tända, t.ex. en stjärna i taget som blinkar svagt, sedan nästa, osv.
+
+## Ljusstyrka (bekräftad på första kortet 2026-12-17)
+- LED:arna är mycket ljusstarka: redan 32/255 dränker silkscreen-konsten.
+- Masterljusstyrka med dubbelklick på knappen: nivåerna **8 → 16 → 32 → 64**, standard **16**. Sparas i NVS.
+- Webb-UI:t får ett reglage (0–255) för finare steg.
 
 ## Övrigt att få med i v1
 - `FastLED.setMaxPowerInVoltsAndMilliamps(5, 2000)` (strömbudget ~2,5 A).
@@ -99,7 +107,7 @@ HTTPS med certifikatvalidering mot github.io räcker. Secure boot eller firmware
 
 ## Prioritering före jul
 **Måste finnas i v1.0, före flashning av alla 25:**
-1. LED-effekter + strömgräns + knapp (kort tryck = byt effekt)
+1. LED-effekter + strömgräns + knapp (kort tryck = byt effekt, dubbelklick = ljusstyrka) ✅ klart 2026-12-17, testat på första kortet
 2. WiFi-setup: AP + Improv + fabriksåterställning
 3. OTA pull från Pages + rollback + `bad_builds`
 4. ESP Web Tools-sidan uppe (nödutgång)
