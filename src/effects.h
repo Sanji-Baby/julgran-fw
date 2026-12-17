@@ -9,7 +9,9 @@ uint8_t count();
 const char* name(uint8_t index);
 // speedPct: SPEED_MIN..SPEED_MAX, 100 = normal (the effects run on their own clock).
 // density: 0..255, how many pixels sparkle or glow at once; DEFAULT_DENSITY = the original look.
-void render(uint8_t index, uint32_t now, uint16_t speedPct, uint8_t density);
+// coverage: COVERAGE_MIN..255, share of the garland and ball pixels that may light at all
+// (255 = all, 128 = every other along each line, 64 = every fourth); stars are not masked.
+void render(uint8_t index, uint32_t now, uint16_t speedPct, uint8_t density, uint8_t coverage);
 bool usesDensity(uint8_t index);  // whether density changes this effect (web UI shows the slider)
 
 // Drawn over the effect while the button is held: blue fills the tree from the

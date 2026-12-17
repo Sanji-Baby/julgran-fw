@@ -15,6 +15,7 @@ std::atomic<uint8_t> curEffect{0};
 std::atomic<uint8_t> curBrightness{DEFAULT_BRIGHTNESS};
 std::atomic<uint16_t> curSpeed{DEFAULT_SPEED};
 std::atomic<uint8_t> curDensity{DEFAULT_DENSITY};
+std::atomic<uint8_t> curCoverage{DEFAULT_COVERAGE};
 std::atomic<bool> curBeta{false};
 std::atomic<bool> curAuto{true};
 std::atomic<bool> dirty{false};
@@ -39,6 +40,8 @@ void begin() {
   uint16_t sp = prefs.isKey("speed") ? prefs.getUShort("speed", DEFAULT_SPEED) : DEFAULT_SPEED;
   curSpeed = sp < SPEED_MIN || sp > SPEED_MAX ? DEFAULT_SPEED : sp;
   curDensity = prefs.isKey("density") ? prefs.getUChar("density", DEFAULT_DENSITY) : DEFAULT_DENSITY;
+  uint8_t cov = prefs.isKey("cover") ? prefs.getUChar("cover", DEFAULT_COVERAGE) : DEFAULT_COVERAGE;
+  curCoverage = cov < COVERAGE_MIN ? COVERAGE_MIN : cov;
 }
 
 void loop(uint32_t now) {
@@ -48,6 +51,7 @@ void loop(uint32_t now) {
     prefs.putUChar("bright", curBrightness);
     prefs.putUShort("speed", curSpeed);
     prefs.putUChar("density", curDensity);
+    prefs.putUChar("cover", curCoverage);
     prefs.putBool("beta", curBeta);
     prefs.putBool("autoupd", curAuto);
   }
@@ -85,6 +89,14 @@ void setDensity(uint8_t value) {
   }
 }
 
+uint8_t coverage() { return curCoverage; }
+void setCoverage(uint8_t value) {
+  if (value != curCoverage) {
+    curCoverage = value;
+    markDirty();
+  }
+}
+
 bool betaChannel() { return curBeta; }
 void setBetaChannel(bool beta) {
   if (beta != curBeta) {
@@ -108,6 +120,7 @@ void factoryReset() {
   curBrightness = DEFAULT_BRIGHTNESS;
   curSpeed = DEFAULT_SPEED;
   curDensity = DEFAULT_DENSITY;
+  curCoverage = DEFAULT_COVERAGE;
   curBeta = false;
   curAuto = true;
 }

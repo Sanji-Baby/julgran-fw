@@ -78,14 +78,20 @@
       <span class="val" id="speedVal"></span>
     </div>
     <div id="densityBox">
-      <p class="label">Mängd</p>
+      <p class="label">Glitter</p>
       <div class="row">
-        <input type="range" id="density" min="0" max="255" step="1" aria-label="Mängd">
+        <input type="range" id="density" min="0" max="255" step="1" aria-label="Glitter">
         <span class="val" id="densityVal"></span>
       </div>
       <p class="hint" style="margin-top:0">Hur många lampor som glittrar eller lyser upp samtidigt.</p>
     </div>
-    <button id="normal" style="margin-top:.6rem">Normal hastighet och mängd</button>
+    <p class="label">Tända lampor</p>
+    <div class="row">
+      <input type="range" id="coverage" min="0" max="255" step="1" aria-label="Tända lampor">
+      <span class="val" id="coverageVal"></span>
+    </div>
+    <p class="hint" style="margin-top:0">Hur stor del av slingorna och kulorna som får lysa: 100 % alla, 50 % varannan, 25 % var fjärde. Stjärnorna lyser alltid.</p>
+    <button id="normal" style="margin-top:.6rem">Tillbaka till normalt</button>
   </section>
 
   <section class="card">
@@ -153,6 +159,7 @@ const toSpeed = p => Math.round(speedMin * (speedMax / speedMin) ** (p / 100));
 const toSpeedPos = v => Math.round(100 * Math.log(v / speedMin) / Math.log(speedMax / speedMin));
 const speedText = v => (v / 100).toFixed(1).replace(".", ",") + "×";
 const densityText = d => Math.round(d / 1.28) + " %";  // 128 = normal = 100 %
+const coverageText = c => Math.round(c / 2.55) + " %";  // 255 = all = 100 %
 
 async function api(path, params) {
   const opt = params ? { method: "POST", headers: { "X-Julgran": "1" }, body: new URLSearchParams(params) }
@@ -217,6 +224,9 @@ function render(s) {
     $("speedVal").textContent = speedText(s.speed);
     $("density").value = s.density;
     $("densityVal").textContent = densityText(s.density);
+    $("coverage").min = s.coverageMin;
+    $("coverage").value = s.coverage;
+    $("coverageVal").textContent = coverageText(s.coverage);
   }
 
   const o = s.ota, inProg = o.progress >= 0;
@@ -294,7 +304,8 @@ function slider(id, param, value, text) {
 slider("bright", "bright", toBright, b => b);
 slider("speed", "speed", toSpeed, speedText);
 slider("density", "density", d => d, densityText);
-$("normal").onclick = () => { dragUntil = 0; set({ speed: 100, density: 128 }); };
+slider("coverage", "coverage", c => c, coverageText);
+$("normal").onclick = () => { dragUntil = 0; set({ speed: 100, density: 128, coverage: 255 }); };
 $("check").onclick = async () => {
   $("check").disabled = true;
   $("otaText").textContent = "Söker efter uppdatering …";

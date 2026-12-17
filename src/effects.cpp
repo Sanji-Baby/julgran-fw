@@ -1,5 +1,6 @@
 #include "effects.h"
 #include <esp_random.h>
+#include <string.h>
 #include "config.h"
 #include "leds.h"
 
@@ -25,6 +26,26 @@ uint8_t sparkle[TREE_LEDS];  // glitter state
 uint16_t gSpeed = DEFAULT_SPEED;
 uint8_t gDensity = DEFAULT_DENSITY;
 uint32_t gVdt = FRAME_MS;
+
+// Coverage ("Tända lampor"): which garland and ball pixels may light at all. Each pixel
+// gets a rank from its position k in its group (garland line, big balls, solo balls):
+// the bit-reversed k, so lowering coverage drops pixels evenly. Coverage 128 keeps
+// k = 0, 2, 4, ... (every other), 64 keeps k = 0, 4, 8, ... (every fourth). Stars and the
+// top star have rank 0 and always show (their twinkles follow density instead).
+uint8_t litRank[TREE_LEDS];
+uint8_t gCoverage = DEFAULT_COVERAGE;
+
+bool shown(uint8_t i) { return litRank[i] < gCoverage; }
+
+uint8_t reverse8(uint8_t b) {
+  b = (b & 0xF0) >> 4 | (b & 0x0F) << 4;
+  b = (b & 0xCC) >> 2 | (b & 0x33) << 2;
+  return (b & 0xAA) >> 1 | (b & 0x55) << 1;
+}
+
+void rankGroup(const uint8_t* group, uint8_t len) {
+  for (uint8_t k = 0; k < len; k++) litRank[group[k]] = reverse8(k);
+}
 
 // A per-frame chance (out of 65536) that was tuned at speed 100 % and the default density,
 // scaled by both: more quantity or more speed = more sparkles per second.
@@ -159,7 +180,7 @@ void stilla(uint32_t t) {
   if (active < target && random16() < (uint64_t)gVdt * target * 65535 / GLOW_MS) {
     for (uint8_t tries = 0; tries < 10; tries++) {
       uint8_t i = random8(TREE_LEDS);
-      if (glowing[i] || PIXEL_KIND[i] == PK_STAR || i == IDX_MAINSTAR) continue;
+      if (glowing[i] || !shown(i) || PIXEL_KIND[i] == PK_STAR || i == IDX_MAINSTAR) continue;
       glowing[i] = true;
       glowAt[i] = t;
       break;
@@ -195,6 +216,10 @@ namespace Effects {
 
 void begin() {
   random16_add_entropy(esp_random());
+  memset(litRank, 0, sizeof litRank);
+  for (uint8_t g = 0; g < NUM_GARLANDS; g++) rankGroup(GARLANDS[g], GARLAND_LEN[g]);
+  rankGroup(BIG_BALLS, sizeof BIG_BALLS);
+  rankGroup(SMALL_BALLS, sizeof SMALL_BALLS);
   for (uint8_t i = 0; i < TREE_LEDS; i++) phase[i] = random8();
 }
 
@@ -209,7 +234,7 @@ uint64_t clock100 = 0;  // effect clock in 1/100 ms: runs at speedPct % of real 
 uint32_t lastNow = 0;
 }
 
-void render(uint8_t index, uint32_t now, uint16_t speedPct, uint8_t density) {
+void render(uint8_t index, uint32_t now, uint16_t speedPct, uint8_t density, uint8_t coverage) {
   uint32_t dt = lastNow ? now - lastNow : 0;
   lastNow = now;
   if (dt > 100) dt = 100;  // after a pause (OTA fill, test picture): carry on, don't jump
@@ -217,7 +242,10 @@ void render(uint8_t index, uint32_t now, uint16_t speedPct, uint8_t density) {
   gDensity = density;
   gVdt = dt * speedPct / 100;
   clock100 += (uint64_t)dt * speedPct;
+  gCoverage = coverage < COVERAGE_MIN ? COVERAGE_MIN : coverage;
   EFFECTS[index % NUM_EFFECTS].render((uint32_t)(clock100 / 100));
+  for (uint8_t i = 0; i < TREE_LEDS; i++)
+    if (!shown(i)) leds[i] = CRGB::Black;
 }
 
 void holdOverlay(uint32_t heldMs) {

@@ -8,7 +8,7 @@
 //   GET  /             the page
 //   GET  /api/state    JSON: firmware, effect list, settings, OTA status, upload lock
 //   POST /api/set      effect=<n>, bright=<BRIGHTNESS_MIN..255>, speed=<SPEED_MIN..SPEED_MAX>,
-//                      density=<0..255>, auto=0|1, beta=0|1 (any subset)
+//                      density=<0..255>, coverage=<COVERAGE_MIN..255>, auto=0|1, beta=0|1 (any subset)
 //   POST /api/check    check for an update now
 //   POST /api/update   multipart .bin upload; only within UPLOAD_WINDOW_MS of a button press
 // Every POST needs the header "X-Julgran: 1" (see fromOurPage() in web.cpp).

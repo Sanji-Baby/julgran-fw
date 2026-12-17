@@ -17,6 +17,9 @@ uint16_t speed();
 void setSpeed(uint16_t value);
 uint8_t density();
 void setDensity(uint8_t value);
+// Share of garland/ball pixels that may light (COVERAGE_MIN..255, 255 = all). Since 1.1.1.
+uint8_t coverage();
+void setCoverage(uint8_t value);
 
 // OTA channel: false = stable (the default, for the gifted trees), true = beta.
 bool betaChannel();

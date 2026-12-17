@@ -35,6 +35,10 @@
 #define SPEED_MAX 300
 #define DEFAULT_SPEED 100
 #define DEFAULT_DENSITY 128
+// Coverage ("Tända lampor", 1.1.1): 255 = every garland/ball pixel may light. At the
+// minimum only the first pixel of each line and ball group stays.
+#define COVERAGE_MIN 32
+#define DEFAULT_COVERAGE 255
 #define BRIGHTNESS_SHOW_MS 800  // after a change, show the new level on a plain warm tree
 
 #define FRAME_MS 16  // ~60 fps

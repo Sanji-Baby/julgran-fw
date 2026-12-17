@@ -114,7 +114,8 @@ HTTPS med certifikatvalidering mot github.io räcker. Secure boot eller firmware
 1. LED-effekter + strömgräns + knapp (kort tryck = byt effekt, dubbelklick = ljusstyrka) ✅ klart 2026-12-17, testat på första kortet
 2. WiFi-setup: AP + Improv + fabriksåterställning ✅ klart 2026-12-17
 3. OTA pull från Pages + rollback + `bad_builds` ✅ klart 2026-12-17
-4. ESP Web Tools-sidan uppe (nödutgång) ✅ uppe 2026-12-17, Install återstår att testa
+4. ESP Web Tools-sidan uppe (nödutgång) ✅ uppe 2026-12-17, Install testad 2026-12-17 (tomt nytt kort, 1.0.4, tändes)
+5. Webb-UI i STA-läge ✅ 1.0.6 (2026-12-17); hastighet, mängd och effekten Stilla i 1.1.0 (beta)
 
 **Kan komma via OTA efter jul:** snyggare UI, schema, nya effekter, ljud.
 
@@ -125,7 +126,7 @@ HTTPS med certifikatvalidering mot github.io räcker. Secure boot eller firmware
 - [x] Dra ur strömmen mitt i nedladdningen → bootar gamla versionen (2026-12-17: chip-reset via USB vid 50 %; den gamla versionen startade och laddade ned igen efter 60 s. Ett riktigt strömavbrott återstår.)
 - [x] Medvetet kraschande build → rollback, och den installeras inte igen (2026-12-17: build 101 kraschad med konsolkommandot `crash` före bekräftelse, hamnade i `bad_builds` och hoppades över)
 - [x] Alla 4 LED-kedjor OK med WiFi aktivt (inget flimmer) (2026-12-17: stillbild med `still on` helt lugn med WiFi på; det svaga flimret på stjärnorna kom från långsamma toningar vid ljusstyrka 16, ersatta med snabba glittringar i 1.0.5)
-- [ ] Improv via ESP Web Tools-sidan från en annan dator (2026-12-17: WiFi via sidan fungerar från Stefans dator; Install och annan dator återstår)
+- [ ] Improv via ESP Web Tools-sidan från en annan dator (2026-12-17: WiFi via sidan och Install fungerar från Stefans dator; annan dator återstår)
 - [ ] Knapp: kort, 3 s, 10 s, samt "hålls vid ström på"
 - [x] Manuell uppladdning i webb-UI:t (2026-12-17: låst utan knapptryck; -factory.bin, fil utan julgransmarkör och skadad fil nekas; rätt fil → omstart i andra slotten → bekräftad efter 60 s)
 - [ ] Webb-UI:t kommer tillbaka när setup-AP:n har stängts (håll 3 s, vänta tills AP:n stängs)
