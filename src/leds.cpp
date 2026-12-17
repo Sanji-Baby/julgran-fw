@@ -18,4 +18,23 @@ void begin(uint8_t brightness) {
   FastLED.clear(true);
 }
 
+namespace {
+volatile uint32_t frames = 0, lastFrameAt = 0, maxGap = 0, statsFrom = 0;
+}
+
+void frameShown(uint32_t now) {
+  if (lastFrameAt && now - lastFrameAt > maxGap) maxGap = now - lastFrameAt;
+  lastFrameAt = now;
+  frames = frames + 1;
+}
+
+void takeStats(uint32_t now, uint32_t& fps, uint32_t& maxGapMs) {
+  uint32_t span = now - statsFrom;
+  fps = span ? (uint64_t)frames * 1000 / span : 0;
+  maxGapMs = maxGap;
+  frames = 0;
+  maxGap = 0;
+  statsFrom = now;
+}
+
 }  // namespace Leds

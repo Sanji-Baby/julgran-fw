@@ -10,4 +10,9 @@ extern CRGB leds[NUM_LEDS];
 
 namespace Leds {
 void begin(uint8_t brightness);
+
+// Frame statistics, to prove that networking never stalls the animation (console "info").
+void frameShown(uint32_t now);  // call after each FastLED.show()
+// Frames per second and the longest gap between two frames since the last call; resets both.
+void takeStats(uint32_t now, uint32_t& fps, uint32_t& maxGapMs);
 }

@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "effects.h"
+#include "leds.h"
 #include "ota.h"
 #include "settings.h"
 
@@ -16,6 +17,10 @@ void line(const char* text, Print& out) {
     out.printf("tree       effect %u (%s), brightness %u, uptime %lu s, free heap %u\n", Settings::effect(),
                Effects::name(Settings::effect()), Settings::brightness(), (unsigned long)(millis() / 1000),
                (unsigned)ESP.getFreeHeap());
+    uint32_t fps, gap;
+    Leds::takeStats(millis(), fps, gap);
+    out.printf("tree       %lu fps, longest gap between frames %lu ms (since the last info)\n",
+               (unsigned long)fps, (unsigned long)gap);
   } else if (!strcmp(text, "ota")) {
     Ota::requestCheck();
     out.println("ok: checking for an update");

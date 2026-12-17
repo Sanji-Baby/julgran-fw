@@ -158,6 +158,7 @@ void loop() {
     if (Status::current(now) != want) Status::set(want, now);
     Status::render(now);
     FastLED.show();
+    Leds::frameShown(now);
   }
 
   // Give the network task (same priority) and the idle task the CPU for a moment.
