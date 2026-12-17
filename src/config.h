@@ -25,6 +25,10 @@
 // overpowers the silkscreen. Levels double so each step looks like a clear change.
 #define BRIGHTNESS_LEVELS {8, 16, 32, 64}
 #define DEFAULT_BRIGHTNESS 16
+// Lowest brightness the web slider allows. Below it the dim parts of the effects (e.g.
+// Glitter's warm base, 45/255 before the master brightness) round to 0 channel by channel:
+// red goes out below ~6, green appears only at ~10, so colours shift and pixels go dark.
+#define BRIGHTNESS_MIN 8
 #define BRIGHTNESS_SHOW_MS 800  // after a change, show the new level on a plain warm tree
 
 #define FRAME_MS 16  // ~60 fps
@@ -44,6 +48,7 @@
 #define PORTAL_LINGER_MS 60000                // close the AP 60 s after it connected the tree (the save page reloads after 10 s)
 #define IMPROV_CONNECT_TIMEOUT_MS 15000       // WiFi set over USB (ESP Web Tools)
 #define HEALTHY_AFTER_MS 60000            // mark an OTA image valid after 60 s without a crash
+#define UPLOAD_WINDOW_MS (5UL * 60 * 1000)    // web UI: manual .bin upload allowed this long after a button press
 
 // OTA pull from GitHub Pages (docs/firmware-plan.md, "OTA"). Manifest:
 //   <OTA_BASE_URL>stable/manifest.json or beta/manifest.json

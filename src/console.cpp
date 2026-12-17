@@ -7,6 +7,7 @@
 #include "leds.h"
 #include "ota.h"
 #include "settings.h"
+#include "web.h"
 
 namespace Console {
 
@@ -14,6 +15,7 @@ void line(const char* text, Print& out) {
   if (!strcmp(text, "info")) {
     Ota::printInfo(out);
     printNetInfo(out);
+    Web::printInfo(out);
     out.printf("tree       effect %u (%s), brightness %u, uptime %lu s, free heap %u\n", Settings::effect(),
                Effects::name(Settings::effect()), Settings::brightness(), (unsigned long)(millis() / 1000),
                (unsigned)ESP.getFreeHeap());

@@ -3,7 +3,9 @@
 // v1.0 so far: LED effects, power limit, button (click = next effect, double-click = next
 // brightness level, 3 s = setup AP, 10 s = factory reset), settings in NVS, WiFi (background
 // connect, setup AP with captive portal, Improv over USB), OTA pull from GitHub Pages with
-// rollback and bad_builds, serial console. Still to come: web UI.
+// rollback and bad_builds, serial console, web UI in STA mode (web.cpp, in the network task).
+// The effect and brightness live in Settings, which the button and the web UI both change;
+// loop() reads them every frame.
 //
 // Rules: the tree must work with no WiFi ever configured, and loop() never blocks.
 // All networking runs in its own tasks (net.cpp, ota.cpp), so it can never stall the animation.
@@ -18,9 +20,9 @@
 #include "ota.h"
 #include "settings.h"
 #include "status.h"
+#include "web.h"
 
 namespace {
-uint8_t effect = 0;
 uint32_t lastFrame = 0;
 
 bool resetting = false;  // factory reset: blink red, restart once the button is released
@@ -34,14 +36,16 @@ constexpr uint8_t NUM_LEVELS = sizeof(LEVELS);
 uint32_t levelShownAt = 0;
 bool levelShowing = false;
 
+uint8_t currentEffect() { return Settings::effect() % Effects::count(); }
+
 void nextEffect() {
-  effect = (effect + 1) % Effects::count();
+  uint8_t effect = (currentEffect() + 1) % Effects::count();
   Settings::setEffect(effect);
   log_i("effect %u: %s", effect, Effects::name(effect));
 }
 
 // Next level above the current brightness, wrapping from max back to the lowest.
-// A brightness set elsewhere (web UI later) that sits between levels goes to the next one up.
+// A brightness set in the web UI that sits between levels goes to the next one up.
 void nextBrightness(uint32_t now) {
   uint8_t cur = Settings::brightness();
   uint8_t next = LEVELS[0];
@@ -51,8 +55,7 @@ void nextBrightness(uint32_t now) {
       break;
     }
   }
-  Settings::setBrightness(next);
-  FastLED.setBrightness(next);
+  Settings::setBrightness(next);  // applied by loop() with the next frame
   levelShowing = true;
   levelShownAt = now;
   log_i("brightness %u/255", next);
@@ -62,7 +65,6 @@ void startFactoryReset(uint32_t now) {
   Health::confirmNow();  // a deliberate restart, not a crash: don't roll back a new image
   Settings::factoryReset();
   Net::requestErase();
-  effect = 0;
   resetting = true;
   resetAt = now;
   log_w("factory reset: settings cleared, erasing WiFi, restarting when the button is released");
@@ -84,13 +86,12 @@ void setup() {
   Serial.setTxTimeoutMs(0);  // never stall when no terminal is open
 
   Settings::begin();
-  effect = Settings::effect() % Effects::count();
   Leds::begin(Settings::brightness());
   Effects::begin();
   Button::begin();
 
-  log_i("julgran-fw %s (build %d), effect %u: %s", FW_VERSION, FW_BUILD, effect,
-        Effects::name(effect));
+  log_i("julgran-fw %s (build %d), effect %u: %s", FW_VERSION, FW_BUILD, currentEffect(),
+        Effects::name(currentEffect()));
   Health::begin();
   Ota::begin();  // before anything can confirm this image: reads the rollback state
   Net::begin();  // LEDs are already running; WiFi comes up in the background
@@ -106,7 +107,9 @@ void loop() {
   int8_t ota = Ota::progress();
   bool busy = resetting || ota >= 0;  // only the factory reset works during an update
 
-  switch (Button::poll(now)) {
+  ButtonEvent ev = Button::poll(now);
+  if (ev == ButtonEvent::Short || ev == ButtonEvent::Double) Web::buttonPressed(now);  // unlocks the upload
+  switch (ev) {
     case ButtonEvent::Short:
       if (!busy) nextEffect();
       break;
@@ -136,13 +139,10 @@ void loop() {
 
   if (now - lastFrame >= FRAME_MS) {
     lastFrame = now;
-    // Dimmed while the update runs; back to the user's level if it fails.
-    static bool otaDimmed = false;
-    if ((ota >= 0) != otaDimmed) {
-      otaDimmed = ota >= 0;
-      uint8_t b = Settings::brightness();
-      FastLED.setBrightness(otaDimmed && b > OTA_BRIGHTNESS ? OTA_BRIGHTNESS : b);
-    }
+    // The user's level (button or web UI); dimmed while an update runs.
+    uint8_t b = Settings::brightness();
+    if (ota >= 0 && b > OTA_BRIGHTNESS) b = OTA_BRIGHTNESS;
+    if (FastLED.getBrightness() != b) FastLED.setBrightness(b);
     if (resetting) {
       Effects::blinkAll(CRGB::Red, now - resetAt);
     } else if (ota >= 0) {
@@ -151,7 +151,7 @@ void loop() {
     } else {
       if (levelShowing && now - levelShownAt >= BRIGHTNESS_SHOW_MS) levelShowing = false;
       if (levelShowing || Effects::still()) Effects::plainWarm();  // new brightness level / test picture
-      else Effects::render(effect, now);
+      else Effects::render(currentEffect(), now);
       Effects::holdOverlay(Button::heldMs(now));
     }
     StatusPattern want = wantedStatus(now);

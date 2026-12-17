@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 #include <Preferences.h>
+#include <esp_app_desc.h>
 #include <esp_crt_bundle.h>
 #include <esp_http_client.h>
 #include <esp_https_ota.h>
@@ -87,10 +88,18 @@ void checkRollback() {
 
 // ---------- state shared with other tasks ----------
 
+using Ota::Outcome;
+
 std::atomic<int8_t> prog{-1};
 std::atomic<bool> checkRequested{false};
+std::atomic<bool> checking{false};
+// Held while anything writes the other app slot: a download (OTA task) or an upload (web).
+std::atomic<bool> busy{false};
+std::atomic<Outcome> lastOutcome{Outcome::None};
 char lastResult[120] = "no check yet";
-uint32_t lastCheckAt = 0;
+std::atomic<uint32_t> lastCheckAt{0};
+std::atomic<long> latestBuild{-1};
+char latestVersion[24] = "";
 uint32_t nextCheckAt = 0;
 bool scheduled = false;
 uint32_t failBuild = 0;
@@ -98,15 +107,28 @@ uint8_t failCount = 0;
 
 bool reached(uint32_t now, uint32_t t) { return (int32_t)(now - t) >= 0; }
 
-void result(bool error, const char* fmt, ...) __attribute__((format(printf, 2, 3)));
-void result(bool error, const char* fmt, ...) {
+bool lock() {
+  bool expected = false;
+  return busy.compare_exchange_strong(expected, true);
+}
+
+void result(Outcome o, bool error, const char* fmt, ...) __attribute__((format(printf, 3, 4)));
+void result(Outcome o, bool error, const char* fmt, ...) {
   va_list ap;
   va_start(ap, fmt);
   vsnprintf(lastResult, sizeof lastResult, fmt, ap);
   va_end(ap);
+  lastOutcome = o;
   if (error) log_w("OTA: %s", lastResult);
   else log_i("OTA: %s", lastResult);
 }
+
+// In every image, so an uploaded .bin can be recognised as julgran firmware and its build
+// read from it (a hwtest or other ESP32 image has no marker). See scanMarker().
+#define JG_STR_(x) #x
+#define JG_STR(x) JG_STR_(x)
+const char MARKER[] = "#julgran-build:" JG_STR(FW_BUILD) "#";
+constexpr size_t MARKER_PREFIX = 15;  // "#julgran-build:"
 
 // ---------- manifest ----------
 
@@ -173,7 +195,7 @@ bool fetchManifest(const char* url, Manifest& m) {
   cfg.buffer_size_tx = 1024;
   esp_http_client_handle_t c = esp_http_client_init(&cfg);
   if (!c) {
-    result(true, "manifest: http client init failed");
+    result(Outcome::Failed, true, "manifest: http client init failed");
     return false;
   }
   bodyLen = 0;
@@ -182,20 +204,22 @@ bool fetchManifest(const char* url, Manifest& m) {
   esp_http_client_cleanup(c);
   body[bodyLen] = 0;
   if (err != ESP_OK) {
-    result(true, "manifest: %s", esp_err_to_name(err));
+    result(Outcome::Failed, true, "manifest: %s", esp_err_to_name(err));
     return false;
   }
   if (status != 200) {
-    result(true, "manifest: HTTP %d", status);
+    result(Outcome::Failed, true, "manifest: HTTP %d", status);
     return false;
   }
   const char* b = jsonValue(body, "build");
   if (b) m.build = strtol(b, nullptr, 10);
   jsonString(body, "version", m.version, sizeof m.version);
   if (!b || m.build <= 0 || !jsonString(body, "url", m.url, sizeof m.url) || strncmp(m.url, "https://", 8)) {
-    result(true, "manifest: unreadable (%u bytes)", (unsigned)bodyLen);
+    result(Outcome::Failed, true, "manifest: unreadable (%u bytes)", (unsigned)bodyLen);
     return false;
   }
+  strlcpy(latestVersion, m.version, sizeof latestVersion);
+  latestBuild = m.build;
   return true;
 }
 
@@ -203,6 +227,7 @@ bool fetchManifest(const char* url, Manifest& m) {
 
 // Returns only on failure; on success it reboots into the new build.
 void install(const Manifest& m) {
+  lastOutcome = Outcome::Installing;
   log_i("OTA: downloading build %ld (%s) from %s, free heap %u", m.build, m.version, m.url,
         (unsigned)ESP.getFreeHeap());
   uint32_t fps, gap, t0 = millis();
@@ -250,13 +275,14 @@ void install(const Manifest& m) {
     if (failBuild != (uint32_t)m.build) failCount = 0;
     failBuild = m.build;
     failCount++;
-    result(true, "download of build %ld failed: %s (attempt %u)", m.build, esp_err_to_name(err), failCount);
+    result(Outcome::Failed, true, "download of build %ld failed: %s (attempt %u)", m.build, esp_err_to_name(err),
+           failCount);
     return;
   }
 
   prefs.putUInt("trying", m.build);
   prog = 100;
-  result(false, "build %ld installed, restarting", m.build);
+  result(Outcome::Installing, false, "build %ld installed, restarting", m.build);
   vTaskDelay(pdMS_TO_TICKS(1500));  // let the tree show the full green fill
   esp_restart();
 }
@@ -267,24 +293,68 @@ bool checkAndInstall(bool manual) {
   char url[96];
   bool beta = Settings::betaChannel();
   snprintf(url, sizeof url, "%s%s/manifest.json", OTA_BASE_URL, beta ? "beta" : "stable");
-  lastCheckAt = millis();
+  lastCheckAt = millis() | 1;  // 0 means "never"
   Manifest m;
   if (!fetchManifest(url, m)) return false;
 
   if (m.build <= FW_BUILD) {
-    result(false, "up to date (%s has build %ld, running %d)", beta ? "beta" : "stable", m.build, FW_BUILD);
+    result(Outcome::UpToDate, false, "up to date (%s has build %ld, running %d)", beta ? "beta" : "stable",
+           m.build, FW_BUILD);
     return true;
   }
   if (isBad((uint32_t)m.build)) {
-    result(false, "build %ld is in bad_builds, skipped", m.build);
+    result(Outcome::Banned, false, "build %ld is in bad_builds, skipped", m.build);
     return true;
   }
   if (!manual && (uint32_t)m.build == failBuild && failCount >= OTA_MAX_FAILS) {
-    result(true, "build %ld failed %u times, skipped until restart", m.build, failCount);
+    result(Outcome::GaveUp, true, "build %ld failed %u times, skipped until restart", m.build, failCount);
     return true;
   }
   install(m);
   return false;  // install failed: retry in OTA_RETRY_MS
+}
+
+// ---------- manual upload (web UI) ----------
+//
+// Same slot and the same bookkeeping as a download: "trying" is set to the uploaded build,
+// so one that crashes before Health confirms it rolls back and lands in bad_builds.
+
+esp_ota_handle_t upHandle = 0;
+const esp_partition_t* upPart = nullptr;
+size_t upWritten = 0;
+size_t upExpected = 0;
+uint8_t upHead[36];  // image header (24) + first segment header (8) + esp_app_desc_t magic (4)
+
+// Looks for MARKER's "#julgran-build:<digits>#" in the stream, across chunk borders.
+// '#' occurs only at the start of the prefix, so a mismatch restarts at 0 or 1.
+uint8_t mPos = 0;  // prefix characters matched
+uint32_t mValue = 0;
+uint8_t mDigits = 0;
+long mFound = -1;
+
+void scanMarker(const uint8_t* d, size_t n) {
+  for (size_t i = 0; i < n && mFound < 0; i++) {
+    char c = (char)d[i];
+    if (mPos < MARKER_PREFIX) {
+      mPos = c == MARKER[mPos] ? mPos + 1 : c == MARKER[0];
+      mValue = mDigits = 0;
+    } else if (c >= '0' && c <= '9' && mDigits < 6) {
+      mValue = mValue * 10 + (c - '0');
+      mDigits++;
+    } else {
+      if (c == '#' && mDigits) mFound = mValue;
+      mPos = c == MARKER[0];
+    }
+  }
+}
+
+void upFail(const char*& err, const char* msg, const char* why) {
+  if (upHandle) esp_ota_abort(upHandle);
+  upHandle = 0;
+  prog = -1;
+  busy = false;
+  err = msg;
+  log_w("upload: %s", why);
 }
 
 // ---------- task ----------
@@ -308,21 +378,28 @@ void otaTask(void*) {
     }
     wasOnline = online;
 
-    bool manual = checkRequested.exchange(false);
+    bool manual = checkRequested.load();
     bool due = scheduled && reached(now, nextCheckAt) && Settings::autoUpdate();
     if (manual || due) {
       // A due check waits here until it can run; a manual one says why it can't.
       if (!online) {
-        if (manual) result(true, "not online");
+        if (manual) result(Outcome::NotOnline, true, "not online");
       } else if (Health::pending()) {
-        if (manual) result(true, "this build is not confirmed yet (60 s after boot)");
+        if (manual) result(Outcome::Unconfirmed, true, "this build is not confirmed yet (60 s after boot)");
       } else if (Net::portalActive()) {
-        if (manual) result(true, "setup AP is open");
+        if (manual) result(Outcome::PortalOpen, true, "setup AP is open");
+      } else if (!lock()) {
+        if (manual) result(Outcome::Busy, true, "an upload is running");
       } else {
-        bool ok = checkAndInstall(manual);
+        checking = true;
+        checkRequested = false;
+        bool ok = checkAndInstall(manual);  // returns only if nothing was installed
+        checking = false;
+        busy = false;
         nextCheckAt = millis() + (ok ? OTA_INTERVAL_MS + esp_random() % OTA_JITTER_MS : OTA_RETRY_MS);
         scheduled = true;
       }
+      checkRequested = false;
     }
     vTaskDelay(pdMS_TO_TICKS(500));
   }
@@ -335,12 +412,121 @@ namespace Ota {
 void begin() {
   prefs.begin("ota", false);
   checkRollback();
+  log_i("image marker %s", MARKER);  // also keeps MARKER in the image
   xTaskCreate(otaTask, "ota", 8192, nullptr, 1, nullptr);
 }
 
 void requestCheck() { checkRequested = true; }
 
 int8_t progress() { return prog; }
+
+void status(Status& s) {
+  s.outcome = lastOutcome;
+  s.checking = checkRequested || checking;
+  s.latestBuild = latestBuild;
+  strlcpy(s.latestVersion, latestVersion, sizeof s.latestVersion);
+  uint32_t at = lastCheckAt;
+  s.agoS = at ? (long)((millis() - at) / 1000) : -1;
+  strlcpy(s.detail, lastResult, sizeof s.detail);
+}
+
+bool uploadBegin(size_t expectedBytes, const char*& err) {
+  if (Health::pending()) {
+    err = "Granen har nyss startat om. Vänta en minut och försök igen.";
+    return false;
+  }
+  if (!lock()) {
+    err = "En uppdatering pågår redan.";
+    return false;
+  }
+  upPart = esp_ota_get_next_update_partition(nullptr);
+  esp_err_t e = upPart ? esp_ota_begin(upPart, OTA_WITH_SEQUENTIAL_WRITES, &upHandle) : ESP_ERR_NOT_FOUND;
+  if (e != ESP_OK) {
+    upHandle = 0;
+    upFail(err, "Kunde inte förbereda flashminnet.", esp_err_to_name(e));
+    return false;
+  }
+  upWritten = 0;
+  upExpected = expectedBytes;
+  mPos = 0;
+  mFound = -1;
+  prog = 0;
+  log_i("upload: started, about %u bytes, to %s", (unsigned)expectedBytes, upPart->label);
+  return true;
+}
+
+bool uploadWrite(const uint8_t* data, size_t len, const char*& err) {
+  if (!upHandle) {
+    err = "Ingen uppladdning pågår.";
+    return false;
+  }
+  if (upWritten < sizeof upHead) {
+    size_t n = len < sizeof upHead - upWritten ? len : sizeof upHead - upWritten;
+    memcpy(upHead + upWritten, data, n);
+    if (upWritten + n == sizeof upHead) {
+      uint32_t magic;
+      memcpy(&magic, upHead + 32, sizeof magic);
+      // An app image starts with 0xE9 and has its esp_app_desc_t right after the first
+      // segment header. A -factory.bin starts with the bootloader instead.
+      if (upHead[0] != 0xE9 || magic != ESP_APP_DESC_MAGIC_WORD) {
+        upFail(err, "Filen är ingen app-firmware. Använd julgran-<build>.bin, inte -factory.bin.",
+               "not an app image");
+        return false;
+      }
+    }
+  }
+  esp_err_t e = esp_ota_write(upHandle, data, len);
+  if (e != ESP_OK) {
+    upFail(err, e == ESP_ERR_INVALID_SIZE ? "Filen är för stor." : "Fel vid skrivning till flashminnet.",
+           esp_err_to_name(e));
+    return false;
+  }
+  scanMarker(data, len);
+  upWritten += len;
+  if (upExpected) {
+    size_t p = upWritten * 99ULL / upExpected;
+    prog = (int8_t)(p > 98 ? 98 : p);
+  }
+  return true;
+}
+
+bool uploadEnd(long& build, const char*& err) {
+  if (!upHandle) {
+    err = "Ingen uppladdning pågår.";
+    return false;
+  }
+  if (upWritten < sizeof upHead) {
+    upFail(err, "Filen är för liten för att vara en firmware.", "too small");
+    return false;
+  }
+  if (mFound < 0) {
+    upFail(err, "Filen är ingen julgransfirmware.", "no julgran marker in the image");
+    return false;
+  }
+  esp_err_t e = esp_ota_end(upHandle);  // verifies the image (checksum, SHA-256)
+  upHandle = 0;
+  if (e != ESP_OK) {
+    upFail(err, "Filen är skadad: kontrollen av firmwaren misslyckades.", esp_err_to_name(e));
+    return false;
+  }
+  e = esp_ota_set_boot_partition(upPart);
+  if (e != ESP_OK) {
+    upFail(err, "Kunde inte välja den nya firmwaren för start.", esp_err_to_name(e));
+    return false;
+  }
+  build = mFound;
+  if (build > 0) prefs.putUInt("trying", (uint32_t)build);  // a dev build (0) is not tracked
+  prog = 100;
+  // busy stays set: the caller restarts, and no download may start meanwhile
+  result(Outcome::Installing, false, "build %ld uploaded (%u bytes), restarting", build, (unsigned)upWritten);
+  return true;
+}
+
+void uploadAbort() {
+  if (!upHandle) return;
+  const char* ignored;
+  upFail(ignored, "", "aborted");
+}
 
 void printInfo(Print& out) {
   const esp_partition_t* run = esp_ota_get_running_partition();

@@ -90,7 +90,7 @@ HTTPS med certifikatvalidering mot github.io räcker. Secure boot eller firmware
 3. Befordra: kopiera till `stable/manifest.json`, så hämtar mottagarnas granar den inom cirka 24 h.
 
 ## Webb-UI (ONLINE), v1 minimal
-- Effekt, ljusstyrka, version/build, "Sök uppdatering", auto-uppdatering på/av (standard: **på**), kanal (dold).
+- Effekt, ljusstyrka, version/build, "Sök uppdatering", auto-uppdatering på/av (standard: **på**), kanal (dold). ✅ klart 2026-12-17 (`src/web.cpp`, sidan i `ui/index.html`). Kanal, uppladdning och IP visas med `#avancerat` i adressen, t.ex. `http://julgran-xxxx.local/#avancerat`.
 - Senare via OTA: schema på/av (NTP + `CET-1CEST,M3.5.0,M10.5.0/3`), fler effekter, högtalare.
 - Senare via OTA, Stefans önskemål 2026-12-17 (inställningar i webb-UI:t, kanske också ny standardeffekt):
   1. **Hastighet:** hur fort effekterna växlar och rör sig.
@@ -99,7 +99,7 @@ HTTPS med certifikatvalidering mot github.io räcker. Secure boot eller firmware
 ## Ljusstyrka (bekräftad på första kortet 2026-12-17)
 - LED:arna är mycket ljusstarka: redan 32/255 dränker silkscreen-konsten.
 - Masterljusstyrka med dubbelklick på knappen: nivåerna **8 → 16 → 32 → 64**, standard **16**. Sparas i NVS.
-- Webb-UI:t får ett reglage (0–255) för finare steg.
+- Webb-UI:t har ett reglage för finare steg, **8–255**. Under ungefär 8 avrundas de mörka delarna av effekterna till 0, en färgkanal i taget (Glitters varma bas: rött släcks under 6, grönt tänds först vid 10), så färgerna skiftar och pixlar släcks.
 
 ## Övrigt att få med i v1
 - `FastLED.setMaxPowerInVoltsAndMilliamps(5, 2000)` (strömbudget ~2,5 A).
@@ -123,6 +123,8 @@ HTTPS med certifikatvalidering mot github.io räcker. Secure boot eller firmware
 - [x] Alla 4 LED-kedjor OK med WiFi aktivt (inget flimmer) (2026-12-17: stillbild med `still on` helt lugn med WiFi på; det svaga flimret på stjärnorna kom från långsamma toningar vid ljusstyrka 16, ersatta med snabba glittringar i 1.0.5)
 - [ ] Improv via ESP Web Tools-sidan från en annan dator (2026-12-17: WiFi via sidan fungerar från Stefans dator; Install och annan dator återstår)
 - [ ] Knapp: kort, 3 s, 10 s, samt "hålls vid ström på"
+- [x] Manuell uppladdning i webb-UI:t (2026-12-17: låst utan knapptryck; -factory.bin, fil utan julgransmarkör och skadad fil nekas; rätt fil → omstart i andra slotten → bekräftad efter 60 s)
+- [ ] Webb-UI:t kommer tillbaka när setup-AP:n har stängts (håll 3 s, vänta tills AP:n stängs)
 
 ## Mottagarinstruktion (utkast, kort nog för ett kort i lådan)
 > Granen fungerar direkt – bara koppla in USB-C. Vill du ansluta den till WiFi för nya effekter och uppdateringar: håll knappen på baksidan i 3 sekunder tills den blinkar blått, anslut mobilen till nätet "Julgran-XXXX" och välj ditt WiFi (2,4 GHz). Kort tryck byter effekt.

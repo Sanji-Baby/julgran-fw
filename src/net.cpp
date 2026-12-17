@@ -13,6 +13,7 @@
 
 #include "config.h"
 #include "console.h"
+#include "web.h"
 
 namespace {
 
@@ -54,7 +55,10 @@ void makeIdentity() {
 void goOnline(uint32_t now) {
   st = State::Online;
   onlineAt = now ? now : 1;
-  if (!mdnsStarted) mdnsStarted = MDNS.begin(host);
+  if (!mdnsStarted) {
+    mdnsStarted = MDNS.begin(host);
+    if (mdnsStarted) MDNS.addService("http", "tcp", 80);
+  }
   log_i("online: '%s', IP %s, http://%s.local", WiFi.SSID().c_str(), WiFi.localIP().toString().c_str(), host);
 }
 
@@ -173,6 +177,7 @@ void openPortal(uint32_t now, uint32_t duration) {
   portalOpenedOffline = !connected();
   savedViaPortal = false;
   updatePortalHtml();
+  Web::stop();                   // the portal needs port 80; the web UI comes back when it closes
   wm.startConfigPortal(apName);  // open network; returns at once (non-blocking)
   portalOn = wm.getConfigPortalActive();
   portalUntil = until;
@@ -251,9 +256,12 @@ void imRpc(improv::Command c, const std::vector<std::string>& datum) {
   imSend(improv::TYPE_RPC_RESPONSE, v.data(), v.size());
 }
 
-// The URL ESP Web Tools shows as "Visit device". Empty until the tree serves a web UI in
-// STA mode (v1.0 item 5): a link to a page that is not there gives "connection refused".
-std::vector<std::string> deviceUrl() { return {}; }
+// The URL ESP Web Tools shows as "Visit device": the web UI. The IP, not the .local name,
+// because Android does not always resolve .local.
+std::vector<std::string> deviceUrl() {
+  if (!connected()) return {};
+  return {std::string("http://") + WiFi.localIP().toString().c_str() + "/"};
+}
 
 void imScan() {
   closePortal("USB setup");
@@ -365,6 +373,7 @@ void netTask(void*) {
   WiFi.setHostname(host);
   WiFi.mode(WIFI_STA);
   setupWifiManager();
+  Web::begin();
 
   uint32_t now = millis();
   if (wm.getWiFiIsSaved()) {
@@ -379,8 +388,13 @@ void netTask(void*) {
     improvLoop();
     handleRequests(now);
     if (!erased) {
-      if (portalOn) portalLoop(now);
-      else stationLoop(now);
+      if (portalOn) {
+        portalLoop(now);
+      } else {
+        stationLoop(now);
+        Web::start();  // also right after the portal closed
+        Web::loop();
+      }
     }
     vTaskDelay(pdMS_TO_TICKS(10));
   }
