@@ -30,13 +30,16 @@ void line(const char* text, Print& out) {
   } else if (!strcmp(text, "auto on") || !strcmp(text, "auto off")) {
     Settings::setAutoUpdate(text[6] == 'n');
     out.printf("ok: auto-update %s\n", text + 5);
+  } else if (!strcmp(text, "still on") || !strcmp(text, "still off")) {
+    Effects::setStill(text[7] == 'n');
+    out.printf("ok: test picture %s\n", text + 6);
   } else if (!strcmp(text, "crash")) {
     out.println("crashing now");
     out.flush();
     delay(100);
     abort();
   } else {
-    out.println("commands: info, ota, channel beta|stable, auto on|off, crash");
+    out.println("commands: info, ota, channel beta|stable, auto on|off, still on|off, crash");
   }
 }
 

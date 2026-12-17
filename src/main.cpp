@@ -150,7 +150,7 @@ void loop() {
       Effects::holdOverlay(Button::heldMs(now));  // the 10 s factory reset still shows
     } else {
       if (levelShowing && now - levelShownAt >= BRIGHTNESS_SHOW_MS) levelShowing = false;
-      if (levelShowing) Effects::plainWarm();  // shows the new brightness level clearly
+      if (levelShowing || Effects::still()) Effects::plainWarm();  // new brightness level / test picture
       else Effects::render(effect, now);
       Effects::holdOverlay(Button::heldMs(now));
     }

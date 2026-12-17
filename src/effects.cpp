@@ -27,7 +27,19 @@ CRGB scaled(CRGB c, uint8_t level) {
   return c;
 }
 
-// 1. Klassisk: warm garlands that breathe, red and gold balls, shimmering golden stars.
+// Star pixels: steady, and now and then one twinkles (instant on, ~0.25 s fade). Slow
+// fades are avoided on the stars on purpose: at master brightness 16 a channel has only
+// ~16 levels, so a slow fade moves in visible steps that look like flicker on these tiny
+// LEDs (seen on the first board, 2026-12-17). A fast fade hides the steps.
+// Call once per frame; returns 0..255 (0 = no twinkle). Uses sparkle[] like glitter.
+uint8_t starTwinkle(uint8_t i) {
+  if (sparkle[i] == 0 && random16() < 100) sparkle[i] = 255;  // ~0.1/s per pixel, ~3/s over all stars
+  uint8_t v = sparkle[i];
+  sparkle[i] = qsub8(sparkle[i], 16);  // 16 frames at ~60 fps
+  return v;
+}
+
+// 1. Klassisk: warm garlands that breathe, red and gold balls, golden stars that twinkle.
 void classic(uint32_t t) {
   for (uint8_t i = 0; i < TREE_LEDS; i++) {
     switch (PIXEL_KIND[i]) {
@@ -41,7 +53,7 @@ void classic(uint32_t t) {
         leds[i] = phase[i] & 1 ? GOLD : CRGB::Red;
         break;
       case PK_STAR:
-        leds[i] = scaled(GOLD, 120 + scale8(sin8(t / 6 + phase[i]), 135));
+        leds[i] = blend(scaled(GOLD, 170), CRGB(255, 230, 150), starTwinkle(i));
         break;
       default:  // PK_MAINSTAR
         leds[i] = scaled(WARM, beatsin8(8, 190, 255));
@@ -95,7 +107,7 @@ void snowfall(uint32_t t) {
     leds[i] = scaled(COOL, qadd8(dim8_video(v), 12));
   }
   for (uint8_t i = OFS_STARS; i < OFS_STARS + LEN_STARS; i++)
-    leds[i] = scaled(CRGB::White, 80 + scale8(sin8(t / 4 + phase[i] * 3), 175));
+    leds[i] = blend(scaled(COOL, 120), CRGB::White, starTwinkle(i));
   leds[IDX_MAINSTAR] = CRGB::White;
 }
 
@@ -142,6 +154,12 @@ void holdOverlay(uint32_t heldMs) {
 }
 
 void plainWarm() { fill_solid(leds, TREE_LEDS, WARM); }
+
+namespace {
+volatile bool stillOn = false;  // set by the console (network task)
+}
+void setStill(bool on) { stillOn = on; }
+bool still() { return stillOn; }
 
 void otaProgress(uint8_t percent, uint32_t now) {
   if (percent > 100) percent = 100;

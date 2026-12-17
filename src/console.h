@@ -7,6 +7,7 @@
 //   ota               check for an update now
 //   channel beta      or: channel stable
 //   auto on           or: auto off (automatic update checks)
+//   still on          or: still off (steady warm-white test picture instead of the effect)
 //   crash             abort() now (rollback test: crash a freshly installed build)
 #pragma once
 #include <Print.h>

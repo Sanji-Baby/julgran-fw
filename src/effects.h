@@ -16,6 +16,11 @@ void holdOverlay(uint32_t heldMs);
 // Whole tree in steady warm white (used to show a new brightness level).
 void plainWarm();
 
+// Test picture (console "still on"): the whole tree steady warm white instead of the effect,
+// to tell a transmission glitch from the stepping of a slow fade at low brightness.
+void setStill(bool on);
+bool still();
+
 // OTA progress: green fills the tree from the bottom up (percent 0..100); the top star
 // breathes green so the tree visibly works even at 0 %.
 void otaProgress(uint8_t percent, uint32_t now);
