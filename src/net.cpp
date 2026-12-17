@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "config.h"
+#include "console.h"
 
 namespace {
 
@@ -317,6 +318,20 @@ bool imCommand(improv::ImprovCommand cmd) {
   }
 }
 
+// Bytes outside an Improv frame are collected into text lines for the console.
+char conLine[64];
+size_t conLen = 0;
+
+void consoleByte(uint8_t b) {
+  if (b == '\n' || b == '\r') {
+    conLine[conLen] = 0;
+    if (conLen) Console::line(conLine, Serial);
+    conLen = 0;
+  } else if (b >= ' ' && b < 0x7f && conLen < sizeof conLine - 1) {
+    conLine[conLen++] = b;
+  }
+}
+
 void improvLoop() {
   while (Serial.available() > 0) {
     uint8_t b = Serial.read();
@@ -325,6 +340,7 @@ void improvLoop() {
       // header(6) + version + type + length + data + checksum: packet complete, start over
       if ((imPos > 8 && imPos >= 10u + imBuf[8]) || imPos >= sizeof imBuf) imPos = 0;
     } else {
+      if (imPos == 0) consoleByte(b);  // not the start of a frame: console text
       imPos = 0;
     }
   }
@@ -387,3 +403,13 @@ uint32_t onlineSince() { return onlineAt; }
 const char* hostname() { return host; }
 
 }  // namespace Net
+
+// Runs in the network task (console lines are read there), so the WiFi calls are safe.
+void Console::printNetInfo(Print& out) {
+  static const char* const NAMES[] = {"no WiFi saved", "connecting", "online", "offline"};
+  out.printf("wifi       %s, saved '%s'%s\n", NAMES[(int)st.load()], wm.getWiFiSSID(true).c_str(),
+             portalOn ? ", setup AP open" : "");
+  if (connected())
+    out.printf("wifi       IP %s, RSSI %d dBm, http://%s.local\n", WiFi.localIP().toString().c_str(),
+               WiFi.RSSI(), host);
+}

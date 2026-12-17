@@ -1,0 +1,38 @@
+#include "console.h"
+
+#include <Arduino.h>
+#include <string.h>
+
+#include "effects.h"
+#include "ota.h"
+#include "settings.h"
+
+namespace Console {
+
+void line(const char* text, Print& out) {
+  if (!strcmp(text, "info")) {
+    Ota::printInfo(out);
+    printNetInfo(out);
+    out.printf("tree       effect %u (%s), brightness %u, uptime %lu s, free heap %u\n", Settings::effect(),
+               Effects::name(Settings::effect()), Settings::brightness(), (unsigned long)(millis() / 1000),
+               (unsigned)ESP.getFreeHeap());
+  } else if (!strcmp(text, "ota")) {
+    Ota::requestCheck();
+    out.println("ok: checking for an update");
+  } else if (!strcmp(text, "channel beta") || !strcmp(text, "channel stable")) {
+    Settings::setBetaChannel(text[8] == 'b');
+    out.printf("ok: channel %s\n", text + 8);
+  } else if (!strcmp(text, "auto on") || !strcmp(text, "auto off")) {
+    Settings::setAutoUpdate(text[6] == 'n');
+    out.printf("ok: auto-update %s\n", text + 5);
+  } else if (!strcmp(text, "crash")) {
+    out.println("crashing now");
+    out.flush();
+    delay(100);
+    abort();
+  } else {
+    out.println("commands: info, ota, channel beta|stable, auto on|off, crash");
+  }
+}
+
+}  // namespace Console

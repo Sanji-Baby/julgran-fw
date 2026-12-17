@@ -143,6 +143,13 @@ void holdOverlay(uint32_t heldMs) {
 
 void plainWarm() { fill_solid(leds, TREE_LEDS, WARM); }
 
+void otaProgress(uint8_t percent, uint32_t now) {
+  if (percent > 100) percent = 100;
+  uint8_t level = Y_LOW + (uint32_t)(Y_HIGH - Y_LOW) * percent / 100;
+  for (uint8_t i = 0; i < TREE_LEDS; i++) leds[i] = PIXEL_Y[i] <= level ? CRGB::Green : CRGB::Black;
+  if (percent < 100) leds[IDX_MAINSTAR] = scaled(CRGB::Green, 60 + scale8(sin8(now / 8), 195));
+}
+
 void blinkAll(CRGB color, uint32_t elapsedMs) {
   fill_solid(leds, TREE_LEDS, (elapsedMs / 250) % 2 ? CRGB::Black : color);
 }

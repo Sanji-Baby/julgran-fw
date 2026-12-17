@@ -1,6 +1,7 @@
 #include "health.h"
 #include <Arduino.h>
 #include <esp_ota_ops.h>
+#include <atomic>
 #include "config.h"
 
 // Tell the Arduino core not to mark a new OTA image valid by itself at boot;
@@ -8,7 +9,7 @@
 extern "C" bool verifyRollbackLater() { return true; }
 
 namespace {
-bool pendingVerify = false;
+std::atomic<bool> pendingVerify{false};  // read by the OTA task
 
 const char* stateName(esp_ota_img_states_t s) {
   switch (s) {
@@ -41,11 +42,16 @@ void begin() {
 }
 
 void loop(uint32_t now) {
-  if (pendingVerify && now >= HEALTHY_AFTER_MS) {
-    esp_err_t err = esp_ota_mark_app_valid_cancel_rollback();
-    log_i("marked app valid after %lu ms: %s", (unsigned long)now, esp_err_to_name(err));
-    pendingVerify = false;
-  }
+  if (pendingVerify && now >= HEALTHY_AFTER_MS) confirmNow();
+}
+
+bool pending() { return pendingVerify; }
+
+void confirmNow() {
+  if (!pendingVerify) return;
+  esp_err_t err = esp_ota_mark_app_valid_cancel_rollback();
+  log_i("marked app valid after %lu ms: %s", (unsigned long)millis(), esp_err_to_name(err));
+  pendingVerify = false;
 }
 
 }  // namespace Health

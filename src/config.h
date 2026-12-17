@@ -44,3 +44,14 @@
 #define PORTAL_LINGER_MS 60000                // close the AP 60 s after it connected the tree (the save page reloads after 10 s)
 #define IMPROV_CONNECT_TIMEOUT_MS 15000       // WiFi set over USB (ESP Web Tools)
 #define HEALTHY_AFTER_MS 60000            // mark an OTA image valid after 60 s without a crash
+
+// OTA pull from GitHub Pages (docs/firmware-plan.md, "OTA"). Manifest:
+//   <OTA_BASE_URL>stable/manifest.json or beta/manifest.json
+//   {"build": 103, "version": "1.0.3", "url": "https://.../fw/julgran-103.bin", "notes": "..."}
+#define OTA_BASE_URL "https://sanji-baby.github.io/julgran-fw/"
+#define OTA_FIRST_CHECK_MS 60000                  // after coming online
+#define OTA_INTERVAL_MS (22UL * 60 * 60 * 1000)   // then every 22 h ...
+#define OTA_JITTER_MS (4UL * 60 * 60 * 1000)      // ... + 0..4 h, i.e. 24 h +-2 h
+#define OTA_RETRY_MS (60UL * 60 * 1000)           // after a failed check or download
+#define OTA_MAX_FAILS 3                           // failed downloads of one build before skipping it until reboot
+#define OTA_BRIGHTNESS 16                         // master brightness cap while the green progress fill shows

@@ -1,12 +1,12 @@
 // julgran-fw — firmware for the Julgran-PCB
 //
 // v1.0 so far: LED effects, power limit, button (click = next effect, double-click = next
-// brightness level, 3 s = setup AP, 10 s = factory reset), settings in NVS, OTA rollback
-// confirmation, WiFi (background connect, setup AP with captive portal, Improv over USB).
-// Still to come: OTA pull from GitHub Pages, web UI.
+// brightness level, 3 s = setup AP, 10 s = factory reset), settings in NVS, WiFi (background
+// connect, setup AP with captive portal, Improv over USB), OTA pull from GitHub Pages with
+// rollback and bad_builds, serial console. Still to come: web UI.
 //
 // Rules: the tree must work with no WiFi ever configured, and loop() never blocks.
-// All networking runs in its own task (net.cpp), so it can never stall the animation.
+// All networking runs in its own tasks (net.cpp, ota.cpp), so it can never stall the animation.
 
 #include <Arduino.h>
 #include "button.h"
@@ -15,6 +15,7 @@
 #include "health.h"
 #include "leds.h"
 #include "net.h"
+#include "ota.h"
 #include "settings.h"
 #include "status.h"
 
@@ -58,6 +59,7 @@ void nextBrightness(uint32_t now) {
 }
 
 void startFactoryReset(uint32_t now) {
+  Health::confirmNow();  // a deliberate restart, not a crash: don't roll back a new image
   Settings::factoryReset();
   Net::requestErase();
   effect = 0;
@@ -68,6 +70,7 @@ void startFactoryReset(uint32_t now) {
 
 StatusPattern wantedStatus(uint32_t now) {
   if (resetting) return StatusPattern::BlinkRed;
+  if (Ota::progress() >= 0) return StatusPattern::Green;
   // "Just connected" wins over the setup pulse: connecting usually happens through the AP.
   uint32_t since = Net::onlineSince();
   if (Net::state() == Net::State::Online && since && now - since < ONLINE_FLASH_MS) return StatusPattern::Green;
@@ -89,22 +92,29 @@ void setup() {
   log_i("julgran-fw %s (build %d), effect %u: %s", FW_VERSION, FW_BUILD, effect,
         Effects::name(effect));
   Health::begin();
+  Ota::begin();  // before anything can confirm this image: reads the rollback state
   Net::begin();  // LEDs are already running; WiFi comes up in the background
   log_i("hostname %s", Net::hostname());
+
+  // A loop() that hangs for 5 s panics and restarts; a freshly installed build that
+  // freezes this way rolls back like one that crashes.
+  enableLoopWDT();
 }
 
 void loop() {
   uint32_t now = millis();
+  int8_t ota = Ota::progress();
+  bool busy = resetting || ota >= 0;  // only the factory reset works during an update
 
   switch (Button::poll(now)) {
     case ButtonEvent::Short:
-      if (!resetting) nextEffect();
+      if (!busy) nextEffect();
       break;
     case ButtonEvent::Double:
-      if (!resetting) nextBrightness(now);
+      if (!busy) nextBrightness(now);
       break;
     case ButtonEvent::Setup:
-      if (!resetting) Net::requestSetup();
+      if (!busy) Net::requestSetup();
       break;
     case ButtonEvent::FactoryReset:
       startFactoryReset(now);
@@ -126,8 +136,18 @@ void loop() {
 
   if (now - lastFrame >= FRAME_MS) {
     lastFrame = now;
+    // Dimmed while the update runs; back to the user's level if it fails.
+    static bool otaDimmed = false;
+    if ((ota >= 0) != otaDimmed) {
+      otaDimmed = ota >= 0;
+      uint8_t b = Settings::brightness();
+      FastLED.setBrightness(otaDimmed && b > OTA_BRIGHTNESS ? OTA_BRIGHTNESS : b);
+    }
     if (resetting) {
       Effects::blinkAll(CRGB::Red, now - resetAt);
+    } else if (ota >= 0) {
+      Effects::otaProgress(ota, now);
+      Effects::holdOverlay(Button::heldMs(now));  // the 10 s factory reset still shows
     } else {
       if (levelShowing && now - levelShownAt >= BRIGHTNESS_SHOW_MS) levelShowing = false;
       if (levelShowing) Effects::plainWarm();  // shows the new brightness level clearly

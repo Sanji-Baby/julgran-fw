@@ -16,6 +16,10 @@ void holdOverlay(uint32_t heldMs);
 // Whole tree in steady warm white (used to show a new brightness level).
 void plainWarm();
 
+// OTA progress: green fills the tree from the bottom up (percent 0..100); the top star
+// breathes green so the tree visibly works even at 0 %.
+void otaProgress(uint8_t percent, uint32_t now);
+
 // Whole tree blinking in one colour (used for the factory reset).
 void blinkAll(CRGB color, uint32_t elapsedMs);
 }
