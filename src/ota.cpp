@@ -68,13 +68,15 @@ void checkRollback() {
   prefs.remove("trying");
   if (!rolledBack) return;
 
-  // A crash resets with PANIC/WDT/BROWNOUT. POWERON means it was unplugged during its
-  // first minute: give that build one more chance before banning it.
+  // A crash resets with PANIC, a watchdog or BROWNOUT. Anything else (unplugged, RESET
+  // button, USB reset from a flashing tool, deliberate restart) during its first minute
+  // says nothing about the build: give it one more chance before banning it.
   esp_reset_reason_t why = esp_reset_reason();
-  bool unplugged = why == ESP_RST_POWERON || why == ESP_RST_EXT;
-  if (unplugged && prefs.getUInt("retried", 0) != trying) {
+  bool crashed = why == ESP_RST_PANIC || why == ESP_RST_INT_WDT || why == ESP_RST_TASK_WDT ||
+                 why == ESP_RST_WDT || why == ESP_RST_BROWNOUT || why == ESP_RST_CPU_LOCKUP;
+  if (!crashed && prefs.getUInt("retried", 0) != trying) {
     prefs.putUInt("retried", trying);
-    log_w("build %lu rolled back after a power cut (reset reason %d): will try it once more",
+    log_w("build %lu rolled back without a crash (reset reason %d): will try it once more",
           (unsigned long)trying, why);
     return;
   }
@@ -218,9 +220,14 @@ void install(const Manifest& m) {
   esp_err_t err = esp_https_ota_begin(&cfg, &h);
   if (err == ESP_OK) {
     int total = esp_https_ota_get_image_size(h);
+    int8_t logged = 0;
     while ((err = esp_https_ota_perform(h)) == ESP_ERR_HTTPS_OTA_IN_PROGRESS) {
       int got = esp_https_ota_get_image_len_read(h);
       if (total > 0) prog = (int8_t)(got * 99LL / total);
+      if (prog >= logged + 25) {
+        logged = prog - prog % 25;
+        log_i("OTA: %d %%", logged);
+      }
     }
     if (err == ESP_OK && !esp_https_ota_is_complete_data_received(h)) err = ESP_ERR_INVALID_SIZE;
     if (err == ESP_OK) {
