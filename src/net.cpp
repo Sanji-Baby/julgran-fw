@@ -35,6 +35,7 @@ uint32_t connectStartedAt = 0;
 uint32_t retryAt = 0;
 uint32_t portalUntil = 0;
 bool portalOpenedOffline = false;  // portal opened without a connection: close it soon after one appears
+bool savedViaPortal = false;       // WiFiManager saved new credentials and connected with them
 bool mdnsStarted = false;
 
 bool connected() { return WiFi.status() == WL_CONNECTED; }
@@ -148,6 +149,7 @@ void setupWifiManager() {
   static const char* menu[] = {"custom", "wifi", "info"};
   wm.setMenu(menu, 3);
   wm.setCustomMenuHTML(portalHtml);
+  wm.setSaveConfigCallback([] { savedViaPortal = true; });  // called after a save that connected
 
   // Runs before WiFiManager adds its own pages; the first handler for a path wins.
   // Block firmware upload and credential erase from the open AP: firmware only comes
@@ -168,6 +170,7 @@ void openPortal(uint32_t now, uint32_t duration) {
     return;
   }
   portalOpenedOffline = !connected();
+  savedViaPortal = false;
   updatePortalHtml();
   wm.startConfigPortal(apName);  // open network; returns at once (non-blocking)
   portalOn = wm.getConfigPortalActive();
@@ -194,10 +197,12 @@ void portalLoop(uint32_t now) {
   bool up = connected();
   if (up && st != State::Online) goOnline(now);
   if (!up && st == State::Online) st = State::Connecting;
-  if (portalOpenedOffline && up) {
-    // Connected through the portal: leave it up a little so the phone shows the result.
-    portalOpenedOffline = false;
+  if (up && (portalOpenedOffline || savedViaPortal)) {
+    // The job is done (connected, or new WiFi saved and working): leave the AP up just
+    // long enough for the save page to reload and show the result, then close it.
+    portalOpenedOffline = savedViaPortal = false;
     if ((int32_t)(portalUntil - (now + PORTAL_LINGER_MS)) > 0) portalUntil = now + PORTAL_LINGER_MS;
+    log_i("connected via setup AP, closing it in %lu s", PORTAL_LINGER_MS / 1000);
   }
   static uint32_t htmlAt = 0;
   if (now - htmlAt >= 1000) {

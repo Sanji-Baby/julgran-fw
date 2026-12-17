@@ -41,6 +41,6 @@
 #define BOOT_SETUP_MS (5UL * 60 * 1000)       // no WiFi saved: setup AP for 5 min after power-on
 #define STA_CONNECT_TIMEOUT_MS 20000          // give up a connection attempt after 20 s
 #define STA_RETRY_MS (5UL * 60 * 1000)        // then try again every 5 min
-#define PORTAL_LINGER_MS (2UL * 60 * 1000)    // keep the AP 2 min after the portal connected, so the phone sees the result
+#define PORTAL_LINGER_MS 60000                // close the AP 60 s after it connected the tree (the save page reloads after 10 s)
 #define IMPROV_CONNECT_TIMEOUT_MS 15000       // WiFi set over USB (ESP Web Tools)
 #define HEALTHY_AFTER_MS 60000            // mark an OTA image valid after 60 s without a crash
