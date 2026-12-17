@@ -48,9 +48,9 @@ void addBad(uint32_t build) {
 
 // Called once at boot, before Health can mark anything valid.
 void checkRollback() {
-  size_t n = prefs.getBytesLength("bad");
-  if (n > sizeof bad) n = 0;
-  badCount = prefs.getBytes("bad", bad, n) / sizeof(bad[0]);
+  // (isKey first: Preferences logs an error for every missing key it is asked about)
+  size_t n = prefs.isKey("bad") ? prefs.getBytesLength("bad") : 0;
+  if (n && n <= sizeof bad) badCount = prefs.getBytes("bad", bad, n) / sizeof(bad[0]);
 
   uint32_t trying = prefs.getUInt("trying", 0);
   if (!trying) return;
@@ -283,7 +283,7 @@ void otaTask(void*) {
     if (newImage && !Health::pending()) {
       newImage = false;
       prefs.remove("trying");
-      prefs.remove("retried");
+      if (prefs.isKey("retried")) prefs.remove("retried");
       log_i("OTA: build %d confirmed", FW_BUILD);
     }
 
