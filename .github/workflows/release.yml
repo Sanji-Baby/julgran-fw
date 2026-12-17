@@ -27,7 +27,7 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Version from tag
         id: ver
@@ -49,12 +49,12 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           echo "Release $tag -> build $build: $notes"
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
 
       - name: Cache PlatformIO
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.platformio-julgran
           key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini') }}
