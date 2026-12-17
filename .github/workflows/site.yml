@@ -1,0 +1,43 @@
+# Publish the ESP Web Tools page (web/) to gh-pages when it changes on main.
+# Releases copy web/ too; this is for page changes between releases.
+name: Site
+
+on:
+  push:
+    branches: [main]
+    paths: ["web/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: gh-pages
+  cancel-in-progress: false
+
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Copy web/ to gh-pages
+        run: |
+          set -euo pipefail
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git fetch origin gh-pages:refs/remotes/origin/gh-pages; then
+            git worktree add -B gh-pages site origin/gh-pages
+          else
+            git worktree add --orphan -b gh-pages site
+          fi
+          cp -r web/. site/
+          touch site/.nojekyll
+          cd site
+          git add -A
+          if git diff --cached --quiet; then
+            echo "page unchanged"
+            exit 0
+          fi
+          git commit -m "Site: web/ from ${GITHUB_SHA::7}"
+          git push origin gh-pages

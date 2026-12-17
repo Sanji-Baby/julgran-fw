@@ -1,0 +1,124 @@
+# Release: push a tag vX.Y.Z -> build with FW_BUILD = X*100 + Y*10 + Z, publish to the beta channel.
+#
+#   git tag -a v1.0.3 -m "Fler effekter"     (the message becomes "notes" in the manifest)
+#   git push origin v1.0.3
+#
+# Publishes on the gh-pages branch (GitHub Pages serves it at https://<owner>.github.io/julgran-fw/):
+#   fw/julgran-<build>.bin            app image, what the trees download over OTA
+#   fw/julgran-<build>-factory.bin    bootloader + partitions + app, for ESP Web Tools (offset 0)
+#   fw/julgran-<build>.json           OTA manifest for this build
+#   fw/julgran-<build>-webtools.json  ESP Web Tools manifest for this build
+#   beta/manifest.json, beta/webtools.json   copies of the two above
+# Promote to stable with the "Promote" workflow (promote.yml).
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: gh-pages
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version from tag
+        id: ver
+        run: |
+          tag="$GITHUB_REF_NAME"
+          if [[ ! "$tag" =~ ^v([0-9]+)\.([0-9])\.([0-9])$ ]]; then
+            echo "::error::Tag must be vX.Y.Z with Y and Z in 0..9 (build = X*100 + Y*10 + Z), got '$tag'"
+            exit 1
+          fi
+          build=$(( BASH_REMATCH[1] * 100 + BASH_REMATCH[2] * 10 + BASH_REMATCH[3] ))
+          # actions/checkout leaves annotated tags as lightweight ones; fetch the real tag for its message
+          git fetch --force origin "refs/tags/$tag:refs/tags/$tag"
+          notes="$(git tag -l --format='%(contents:subject)' "$tag")"
+          {
+            echo "tag=$tag"
+            echo "build=$build"
+            echo "version=${tag#v}"
+            echo "notes=$notes"
+          } >> "$GITHUB_OUTPUT"
+          echo "Release $tag -> build $build: $notes"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Cache PlatformIO
+        uses: actions/cache@v4
+        with:
+          path: ~/.platformio-julgran
+          key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini') }}
+
+      - name: Install PlatformIO (pioarduino, same as locally)
+        run: pip install pioarduino==6.2.1
+
+      - name: Build
+        env:
+          BUILD: ${{ steps.ver.outputs.build }}
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          export PLATFORMIO_BUILD_FLAGS="-DFW_BUILD=$BUILD -DFW_VERSION=\\\"$VERSION\\\""
+          pio run -e julgran
+          # The version string must be in the image (FW_VERSION reached the compiler)
+          grep -a -q -P "\x00\Q$VERSION\E\x00" .pio/build/julgran/firmware.bin
+          ls -l .pio/build/julgran/firmware.bin .pio/build/julgran/firmware.factory.bin
+
+      - name: Publish to gh-pages (beta)
+        env:
+          TAG: ${{ steps.ver.outputs.tag }}
+          BUILD: ${{ steps.ver.outputs.build }}
+          VERSION: ${{ steps.ver.outputs.version }}
+          NOTES: ${{ steps.ver.outputs.notes }}
+        run: |
+          set -euo pipefail
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          base="https://$owner.github.io/${GITHUB_REPOSITORY#*/}"
+          out=.pio/build/julgran
+
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git fetch origin gh-pages:refs/remotes/origin/gh-pages; then
+            git worktree add -B gh-pages site origin/gh-pages
+          else
+            git worktree add --orphan -b gh-pages site
+          fi
+
+          if [ -f site/beta/manifest.json ]; then
+            current=$(jq .build site/beta/manifest.json)
+            if [ "$BUILD" -lt "$current" ]; then
+              echo "::error::beta already has build $current, newer than $BUILD"
+              exit 1
+            fi
+          fi
+
+          mkdir -p site/fw site/beta site/stable
+          cp "$out/firmware.bin" "site/fw/julgran-$BUILD.bin"
+          cp "$out/firmware.factory.bin" "site/fw/julgran-$BUILD-factory.bin"
+          jq -n --argjson build "$BUILD" --arg version "$VERSION" --arg notes "$NOTES" \
+                --arg url "$base/fw/julgran-$BUILD.bin" \
+             '{build: $build, version: $version, url: $url, notes: $notes}' > "site/fw/julgran-$BUILD.json"
+          jq -n --arg version "$VERSION" --arg path "$base/fw/julgran-$BUILD-factory.bin" \
+             '{name: "Julgran", version: $version, new_install_prompt_erase: true,
+               builds: [{chipFamily: "ESP32-C3", parts: [{path: $path, offset: 0}]}]}' \
+             > "site/fw/julgran-$BUILD-webtools.json"
+          cp "site/fw/julgran-$BUILD.json" site/beta/manifest.json
+          cp "site/fw/julgran-$BUILD-webtools.json" site/beta/webtools.json
+          cp -r web/. site/
+          touch site/.nojekyll
+
+          cd site
+          git add -A
+          git commit -m "Release $TAG (build $BUILD) to beta"
+          git push origin gh-pages
+          echo "### $TAG = build $BUILD on beta" >> "$GITHUB_STEP_SUMMARY"
+          echo "$base/beta/manifest.json" >> "$GITHUB_STEP_SUMMARY"

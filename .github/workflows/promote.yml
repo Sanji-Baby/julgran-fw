@@ -1,0 +1,54 @@
+# Promote a build to the stable channel (the gifted trees pick it up within ~24 h).
+#
+#   gh workflow run promote.yml                 promote what beta has now
+#   gh workflow run promote.yml -f build=103    promote a specific build (also to go back:
+#                                               trees only install a build newer than their own,
+#                                               so going back only stops trees that have not updated yet)
+name: Promote
+
+on:
+  workflow_dispatch:
+    inputs:
+      build:
+        description: "Build number to make stable (empty = the current beta build)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: gh-pages
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+
+      - name: Copy build to stable/
+        env:
+          BUILD: ${{ inputs.build }}
+        run: |
+          set -euo pipefail
+          b="${BUILD:-$(jq .build beta/manifest.json)}"
+          if [ ! -f "fw/julgran-$b.json" ]; then
+            echo "::error::No build $b in fw/ (have: $(ls fw | grep -oP '^julgran-\K[0-9]+(?=\.json$)' | sort -n | tr '\n' ' '))"
+            exit 1
+          fi
+          mkdir -p stable
+          cp "fw/julgran-$b.json" stable/manifest.json
+          cp "fw/julgran-$b-webtools.json" stable/webtools.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add stable
+          if git diff --cached --quiet; then
+            echo "stable already has build $b"
+            exit 0
+          fi
+          git commit -m "Promote build $b to stable"
+          git push origin gh-pages
+          echo "### Build $b ($(jq -r .version stable/manifest.json)) is now stable" >> "$GITHUB_STEP_SUMMARY"
