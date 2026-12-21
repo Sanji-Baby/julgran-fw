@@ -3,131 +3,336 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Julgranen – installera och WiFi via USB</title>
-<script type="module" src="https://unpkg.com/esp-web-tools@10.5.2/dist/web/install-button.js?module"></script>
+<title>Julgranen</title>
+<meta name="description" content="Prova granens effekter, anslut den till WiFi eller installera om den med en USB-kabel.">
+<meta name="theme-color" content="#6d0f1c">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4' fill='%238f1724'/%3E%3Cpath d='M8 2 4 7h2l-3 5h10l-3-5h2z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/caprasimo.woff2" as="font" type="font/woff2" crossorigin>
+<!-- Published on GitHub Pages by .github/workflows/site.yml (everything in web/).
+     The tree and its effects: gran.js. News and ideas: the lists in the script at the end. -->
 <style>
-  :root {
-    --bg: #0f1f17; --card: #16291f; --line: #2a4436; --text: #eef3ee; --muted: #a9bcb0;
-    --accent: #e8b04b; --red: #d9534f;
-    color-scheme: dark;
-  }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0; background: var(--bg); color: var(--text);
-    font: 17px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  }
-  main { max-width: 40rem; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
-  h1 { font-size: 2rem; margin: 0 0 .25rem; letter-spacing: -.01em; }
-  h1 span { color: var(--accent); }
-  .lead { color: var(--muted); margin: 0 0 2rem; }
-  h2 { font-size: 1.15rem; margin: 2.25rem 0 .5rem; }
-  .card {
-    background: var(--card); border: 1px solid var(--line); border-radius: 14px;
-    padding: 1.25rem 1.25rem 1.4rem;
-  }
-  .version { color: var(--muted); font-size: .95rem; margin: 0 0 1rem; }
-  .version b { color: var(--text); }
-  .badge {
-    display: inline-block; background: var(--accent); color: #1b1300; font-size: .8rem;
-    font-weight: 700; padding: .05rem .5rem; border-radius: 99px; margin-left: .4rem; vertical-align: 2px;
-  }
-  button.go {
-    font: inherit; font-weight: 650; font-size: 1.05rem; color: #1b1300; background: var(--accent);
-    border: 0; border-radius: 10px; padding: .75rem 1.5rem; cursor: pointer;
-  }
-  button.go:hover { filter: brightness(1.08); }
-  button.go:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
-  .warn {
-    display: block; border-left: 4px solid var(--red); background: #2b1a19; padding: .75rem 1rem;
-    border-radius: 6px;
-  }
-  ol { padding-left: 1.3rem; margin: .25rem 0; }
-  li { margin: .35rem 0; }
-  li::marker { color: var(--accent); font-weight: 700; }
-  code, kbd {
-    font: .9em ui-monospace, "Cascadia Mono", Consolas, monospace; background: #0b1610;
-    border: 1px solid var(--line); border-radius: 5px; padding: .05rem .35rem;
-  }
-  .muted { color: var(--muted); }
-  footer { margin-top: 3rem; color: var(--muted); font-size: .85rem; }
-  a { color: var(--accent); }
+@font-face { font-family: Caprasimo; src: url(fonts/caprasimo.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: Figtree; src: url(fonts/figtree.woff2) format("woff2"); font-weight: 400 700; font-display: swap; }
+:root {
+  color-scheme: light;
+  --red: #8f1724; --deep: #6d0f1c; --spruce: #0e3a2c; --snow: #fff; --shade: #f0e4e6;
+  --ink: #2b1115; --soft: #6b4a50; --gold: #ffc64a;
+}
+* { box-sizing: border-box; min-width: 0; }
+html { scroll-behavior: smooth; scroll-padding-top: 16px; }
+body { margin: 0; background: var(--snow); color: var(--ink); font: 17px/1.55 Figtree, system-ui, sans-serif; overflow-x: clip; }
+h1, h2 { font-family: Caprasimo, Georgia, serif; font-weight: 400; line-height: 1.05; margin: 0; text-wrap: balance; }
+h1 { font-size: clamp(42px, 6.4vw, 76px); }
+h2 { font-size: clamp(30px, 4vw, 44px); }
+h3 { font-size: 19px; line-height: 1.3; margin: 0; }
+p { margin: 0; max-width: 62ch; }
+a { color: inherit; text-underline-offset: 3px; }
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; box-shadow: 0 0 0 3px var(--ink); }
+.band { padding: clamp(44px, 6vw, 88px) max(5vw, 18px, calc((100vw - 1180px) / 2)); }
+.two { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: clamp(28px, 5vw, 72px); align-items: start; }
+.stackd { display: grid; gap: 18px; align-content: start; }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 50px; padding: 10px 24px; border: 0; border-radius: 25px;
+  background: var(--gold); color: var(--ink); font: 700 17px/1.2 Figtree, system-ui, sans-serif; text-decoration: none; cursor: pointer;
+}
+.btn:hover { background: #ffd67c; }
+.btn[aria-disabled=true] { background: #ffffff38; color: #fff; cursor: default; }
+
+/* Night sky with the tree */
+.sky {
+  position: relative; color: #fff; background: linear-gradient(#560a17, #8f1724 52%, #b93a3c 88%);
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); column-gap: 24px;
+  padding: 0 max(5vw, 18px, calc((100vw - 1180px) / 2)); isolation: isolate;
+}
+.sky > svg { position: absolute; inset: auto 0 -1px; width: 100%; height: 58%; z-index: -1; }
+nav { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0 22px; padding-top: 14px; }
+nav a { color: #fff; font-weight: 600; font-size: 16px; text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; }
+nav a:hover { text-decoration: underline; }
+.hello { padding: clamp(28px, 7vh, 84px) 0 clamp(150px, 24vh, 230px); display: grid; gap: 20px; align-content: start; }
+.hello p { font-size: clamp(18px, 1.7vw, 21px); line-height: 1.45; max-width: 30ch; }
+.links { display: flex; flex-wrap: wrap; gap: 12px 22px; align-items: center; }
+.links a:not(.btn) { font-weight: 600; min-height: 44px; display: inline-flex; align-items: center; }
+#tree { display: block; width: 100%; height: clamp(440px, 74vh, 700px); align-self: end; cursor: pointer; touch-action: pan-y; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+
+/* The button from the back of the board */
+.panel { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.15fr); gap: 16px 24px; align-items: center; padding-top: 20px; }
+#boot {
+  width: 104px; height: 104px; border: 0; border-radius: 14px; padding: 0; cursor: pointer; touch-action: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none;
+  background:
+    radial-gradient(circle at 13px 13px, #7d8488 4px, #0000 4.6px), radial-gradient(circle at 91px 13px, #7d8488 4px, #0000 4.6px),
+    radial-gradient(circle at 13px 91px, #7d8488 4px, #0000 4.6px), radial-gradient(circle at 91px 91px, #7d8488 4px, #0000 4.6px),
+    linear-gradient(135deg, #e6eaec, #aeb6ba);
+  display: grid; place-items: center;
+}
+#boot span { width: 60px; height: 60px; border-radius: 50%; display: grid; place-items: center; color: #fff; font: 700 13px/1 Figtree, sans-serif; background: linear-gradient(135deg, #4a4f52, #17191a); box-shadow: 0 5px 0 #0c0d0e; transform: translateY(-3px); }
+#boot.down span { box-shadow: 0 1px 0 #0c0d0e; transform: translateY(1px); }
+#say { min-height: 86px; align-content: center; }
+#say b { display: block; font: 400 28px/1.15 Caprasimo, Georgia, serif; }
+#say p { color: var(--soft); margin-top: 4px; }
+.panel .small { color: var(--soft); }
+#effects { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+#effects button { min-height: 44px; padding: 8px 18px; border: 0; border-radius: 22px; background: var(--shade); color: var(--ink); font: 600 16px/1 Figtree, sans-serif; cursor: pointer; }
+#effects button:hover { background: #e4d1d4; }
+#effects button[aria-pressed=true] { background: var(--red); color: #fff; }
+
+ol { margin: 0; padding: 0; list-style: none; counter-reset: n; display: grid; gap: 18px; }
+ol li { counter-increment: n; padding-left: 50px; position: relative; min-height: 34px; max-width: 62ch; }
+ol li::before { content: counter(n); position: absolute; left: 0; top: -2px; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--red); color: #fff; font: 400 18px/1 Caprasimo, Georgia, serif; }
+
+.green { background: var(--spruce); color: #fff; }
+.open { background: var(--spruce); color: #fff; border-radius: 20px; padding: clamp(22px, 3vw, 36px); display: grid; gap: 16px; }
+.open h3 { font: 400 26px/1.15 Caprasimo, Georgia, serif; }
+.addr { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; font-weight: 600; font-size: 19px; }
+.addr input { width: 5.4em; min-height: 50px; border: 0; border-radius: 10px; padding: 6px 10px; background: #fff; color: var(--ink); font: 700 21px/1 Figtree, sans-serif; letter-spacing: .12em; text-align: center; text-transform: lowercase; }
+.small { font-size: 15px; }
+.green .small, .open .small { color: #cfe3da; }
+
+.lamps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px; margin: 34px 0 0; }
+.lamps div { display: grid; gap: 8px; align-content: start; }
+.lamps i { width: 64px; height: 64px; margin: 0 0 4px -12px; border-radius: 50%; background: radial-gradient(circle, #fff 0 12%, var(--c) 20%, color-mix(in srgb, var(--c) 34%, #0000) 38%, #0000 70%); }
+.lamps i.off { background: radial-gradient(circle, #28594a 0 20%, #0000 21%); }
+.lamps p { color: #cfe3da; }
+@media (prefers-reduced-motion: no-preference) {
+  .pulse { animation: pulse 2s ease-in-out infinite; } .blink { animation: pulse .5s steps(2, jump-none) infinite; }
+  @keyframes pulse { 50% { opacity: .25; } }
+}
+
+.usb { background: var(--red); color: #fff; }
+.usb ol li::before { background: var(--gold); color: var(--ink); }
+.usb ul { margin: 8px 0 0; padding-left: 20px; } .usb ul li { padding: 3px 0; min-height: 0; } .usb ul li::before { content: none; }
+.usb code, kbd { font: 600 .94em Figtree, sans-serif; background: #ffffff24; border-radius: 6px; padding: 2px 7px; }
+.install { background: var(--deep); border-radius: 20px; padding: clamp(22px, 3vw, 36px); display: grid; gap: 18px; }
+#version b { display: block; font: 400 40px/1.1 Caprasimo, Georgia, serif; }
+.warn { display: block; background: #fff; color: var(--ink); border-radius: 12px; padding: 14px 16px; }
+esp-web-install-button:not(:defined) > * { display: none; }
+details { border-top: 1px solid #ffffff40; padding-top: 14px; }
+summary { cursor: pointer; font-weight: 700; min-height: 44px; display: flex; align-items: center; gap: 10px; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+summary::after { content: "+"; margin-left: auto; font-size: 26px; line-height: 1; } details[open] summary::after { content: "–"; }
+details ol { margin-top: 10px; }
+
+.list { margin: 28px 0 0; padding: 0; list-style: none; }
+.list li { padding: 16px 0; border-top: 1px solid #dcc7ca; display: grid; gap: 4px; }
+.list small { color: var(--soft); font-size: 15px; }
+.list h3 { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; }
+.tag { background: var(--spruce); color: #fff; font: 600 14px/1 Figtree, sans-serif; border-radius: 12px; padding: 5px 10px; }
+footer { font-size: 16px; } footer .row { display: flex; flex-wrap: wrap; gap: 10px 32px; justify-content: space-between; }
+[hidden] { display: none !important; }
+
+@media (max-width: 860px) { .panel { grid-template-columns: auto minmax(0, 1fr); } .panel .small { grid-column: 1 / -1; order: 3; }
+  .two { grid-template-columns: minmax(0, 1fr); } .lamps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) {
+  .sky { grid-template-columns: minmax(0, 1fr); } nav { gap: 0 18px; }
+  .hello { padding: 18px 0 8px; gap: 14px; } .hello p { max-width: 36ch; }
+  #tree { height: 112vw; max-height: 520px; } .sky > svg { height: 46%; }
+  #boot { width: 104px; } .panel { gap: 16px 18px; }
+}
 </style>
 </head>
 <body>
-<main>
-  <h1>Julgranen <span>★</span></h1>
-  <p class="lead">Installera om granens program eller ställ in WiFi med en USB-kabel, direkt här i webbläsaren.</p>
-
-  <div class="card">
-    <p class="version" id="version">Hämtar senaste version …</p>
-    <esp-web-install-button id="install">
-      <button slot="activate" class="go">Anslut granen</button>
-      <span slot="unsupported" class="warn">
-        Den här webbläsaren kan inte prata med USB-enheter. Öppna sidan i <b>Chrome</b> eller <b>Edge</b>
-        på en dator (inte mobil, inte Firefox eller Safari).
-      </span>
-      <span slot="not-allowed" class="warn">
-        Sidan måste öppnas via <b>https://</b> för att USB ska fungera.
-      </span>
-    </esp-web-install-button>
+<header class="sky">
+  <svg viewBox="0 0 1600 480" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <defs>
+      <path id="g" d="M0-150C6-120 16-104 28-92L16-94C24-70 36-54 50-42L30-46C38-26 50-10 66 0H-66C-50-10-38-26-30-46L-50-42C-36-54-24-70-16-94L-28-92C-16-104-6-120 0-150Z"/>
+      <linearGradient id="sn" x2="0" y2="1"><stop stop-color="#f3dcdf"/><stop offset=".7" stop-color="#fff"/></linearGradient>
+    </defs>
+    <path fill="#a62f36" d="M0 210C220 130 420 180 640 150S1120 90 1600 190V480H0Z"/>
+    <g id="far" fill="#8d1f2b"></g>
+    <path fill="#8d1f2b" d="M0 292C300 236 560 288 860 262S1360 236 1600 280V480H0Z"/>
+    <g id="near" fill="#651020"></g>
+    <path fill="#e2bcc2" d="M0 356C260 300 520 372 820 338S1380 300 1600 350V480H0Z"/>
+    <path fill="url(#sn)" d="M0 410C320 352 620 420 960 384S1420 372 1600 404V481H0Z"/>
+  </svg>
+  <nav aria-label="Innehåll"><a href="#wifi">Anslut till WiFi</a><a href="#styr">Styr från mobilen</a><a href="#usb">Installera via USB</a><a href="#nytt">Nyheter</a></nav>
+  <div class="hello">
+    <h1>Julgranen</h1>
+    <p>Granen lyser så fort du kopplar in den. Med WiFi kan du styra den från mobilen, och den hämtar nya effekter själv.</p>
+    <div class="links"><a class="btn" href="#wifi">Anslut till WiFi</a><a href="#usb">Installera via USB</a></div>
   </div>
+  <canvas id="tree" role="img" aria-label="Granen med sina 101 lampor. Den visar effekten som är vald nedanför."></canvas>
+</header>
 
-  <h2>Så här gör du</h2>
-  <ol>
-    <li>Koppla granen till datorn med en USB-C-kabel. Kabeln måste klara data, inte bara laddning.</li>
-    <li>Tryck <b>Anslut granen</b> och välj porten som heter ungefär <code>USB JTAG/serial debug unit</code>, sedan <b>Anslut</b>.</li>
-    <li>Välj i rutan som öppnas (texterna där är på engelska):
-      <ul>
-        <li><b>Change Wi-Fi</b> / <b>Connect to Wi-Fi</b>: välj ditt nät och skriv lösenordet. Granen klarar bara <b>2,4 GHz</b>.</li>
-        <li><b>Install Julgran</b>: skriver om granens program med den senaste versionen. Välj <b>Erase</b> om granen krånglar; då glöms även WiFi och inställningar.</li>
-        <li><b>Logs &amp; Console</b>: visar vad granen skriver (bra vid felsökning).</li>
-      </ul>
-    </li>
-  </ol>
+<main>
+<section class="band panel" aria-label="Prova granen">
+  <button id="boot" type="button" aria-label="Granens knapp. Tryck, dubbelklicka eller håll in."><span>BOOT</span></button>
+  <div id="say" aria-live="polite"><b>Klassisk</b><p>Tryck på knappen, precis som på granens baksida.</p></div>
+  <p class="small">Knappen fungerar som den på baksidan: ett tryck byter effekt, dubbelklick byter ljusstyrka, 3 sekunder öppnar WiFi-läget och 10 sekunder återställer allt. Här på sidan är det bara på låtsas, så prova gärna.</p>
+  <div id="effects" role="group" aria-label="Effekter"></div>
+</section>
 
-  <h2>Granen syns inte i listan</h2>
-  <ol>
-    <li>Prova en annan USB-kabel eller en annan USB-port.</li>
-    <li>Håll in knappen <kbd>BOOT</kbd> på baksidan, tryck kort på <kbd>RESET</kbd> och släpp sedan <kbd>BOOT</kbd>.
-        Granen är nu släckt och väntar på nytt program. Tryck <b>Anslut granen</b> och välj <b>Install Julgran</b>.</li>
-    <li>Tryck på <kbd>RESET</kbd> när installationen är klar, så startar granen.</li>
-  </ol>
+<section class="band two" style="padding-top:20px">
+  <div class="stackd" id="wifi">
+    <h2>Anslut till WiFi med mobilen</h2>
+    <ol>
+      <li>Håll in knappen <b>BOOT</b> på granens baksida i 3 sekunder, tills hela granen är blå. Släpp.</li>
+      <li>Öppna WiFi-inställningarna i mobilen och välj nätet <b>Julgran-XXXX</b>. Det har inget lösenord och är öppet i 10 minuter.</li>
+      <li>En sida öppnas av sig själv. Välj ditt hemnät och skriv lösenordet. Granen klarar bara <b>2,4 GHz</b>.</li>
+      <li>Lampan i krukan lyser grönt i 3 sekunder när granen är ansluten.</li>
+    </ol>
+    <p class="small" style="color:var(--soft)">En gran som aldrig har haft WiFi öppnar nätet själv i 5 minuter varje gång den får ström.</p>
+  </div>
+  <form class="open" id="styr">
+    <h3>Styr från mobilen</h3>
+    <p>Granen har en egen sida där du väljer effekt, hastighet och ljusstyrka. Skriv de fyra tecknen från granens nätnamn, Julgran-XXXX.</p>
+    <label class="addr" for="code"><span>julgran-</span><input id="code" maxlength="4" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="xxxx" aria-describedby="hint"><span>.local</span></label>
+    <a class="btn" id="go" role="link" aria-disabled="true">Öppna min gran</a>
+    <p class="small" id="hint">Mobilen måste vara på samma WiFi som granen. Öppnas inte sidan på en Android-telefon, leta upp granens IP-adress i routern och skriv den i webbläsaren.</p>
+  </form>
+</section>
 
-  <h2>Utan dator</h2>
-  <p>Håll knappen på baksidan i 3 sekunder tills granen blinkar blått. Anslut mobilen till nätet
-     <b>Julgran-XXXX</b> och välj ditt WiFi. Kort tryck byter effekt, dubbelklick byter ljusstyrka.</p>
+<section class="band green">
+  <h2>Lampan i krukan berättar</h2>
+  <div class="lamps">
+    <div><i class="pulse" style="--c:#3d7bff"></i><h3>Pulserar blått</h3><p>Nätet Julgran-XXXX är öppet och väntar på din mobil.</p></div>
+    <div><i style="--c:#28e070"></i><h3>Lyser grönt</h3><p>Granen är ansluten, eller hämtar en ny version. Dra inte ur sladden om granen fylls med grönt.</p></div>
+    <div><i class="blink" style="--c:#ff4238"></i><h3>Blinkar rött</h3><p>Granen glömmer WiFi och alla inställningar och startar sedan om.</p></div>
+    <div><i class="off"></i><h3>Släckt</h3><p>Allt är som det ska.</p></div>
+  </div>
+</section>
 
-  <footer>
-    Granen uppdaterar sig själv via WiFi när en ny version finns.
-    <span id="channel-note"></span>
-  </footer>
+<section class="band usb two" id="usb">
+  <div class="stackd">
+    <h2>Installera via USB</h2>
+    <p>Om granen krånglar kan du lägga in programmet på nytt, eller ställa in WiFi, från en dator med Chrome eller Edge.</p>
+    <ol>
+      <li>Koppla granen till datorn med en USB-C-kabel som klarar data, inte bara laddning.</li>
+      <li>Tryck <b>Anslut granen</b>, välj <code>USB JTAG/serial debug unit</code> i listan och sedan <b>Anslut</b>.</li>
+      <li>Välj i rutan som öppnas. Texterna där är på engelska:
+        <ul>
+          <li><b>Connect to Wi-Fi</b> eller <b>Change Wi-Fi</b> ställer in nätet.</li>
+          <li><b>Install Julgran</b> lägger in den senaste versionen. Med <b>Erase</b> glöms även WiFi och inställningar.</li>
+          <li><b>Logs &amp; Console</b> visar vad granen skriver, för felsökning.</li>
+        </ul>
+      </li>
+    </ol>
+  </div>
+  <div class="install">
+    <p id="version">Hämtar senaste versionen …</p>
+    <esp-web-install-button id="install">
+      <button slot="activate" class="btn" type="button">Anslut granen</button>
+      <span slot="unsupported" class="warn">Den här webbläsaren kan inte prata med USB-enheter. Öppna sidan i <b>Chrome</b> eller <b>Edge</b> på en dator.</span>
+      <span slot="not-allowed" class="warn">Sidan måste öppnas via <b>https://</b> för att USB ska fungera.</span>
+    </esp-web-install-button>
+    <p class="warn" id="noscript" hidden>Installationsverktyget gick inte att hämta. Kontrollera internetanslutningen och ladda om sidan.</p>
+    <details>
+      <summary>Granen syns inte i listan</summary>
+      <ol>
+        <li>Prova en annan USB-kabel eller en annan USB-port.</li>
+        <li>Håll in <kbd>BOOT</kbd> på baksidan, tryck kort på <kbd>RESET</kbd> och släpp sedan <kbd>BOOT</kbd>. Granen slocknar och väntar på nytt program.</li>
+        <li>Tryck <b>Anslut granen</b> och välj <b>Install Julgran</b>.</li>
+        <li>Tryck på <kbd>RESET</kbd> när installationen är klar, så startar granen.</li>
+      </ol>
+    </details>
+  </div>
+</section>
+
+<section class="band two" id="nytt">
+  <div><h2>Nytt i granen</h2><ul class="list" id="news"></ul></div>
+  <div><h2>På idélistan</h2><ul class="list" id="ideas"></ul></div>
+</section>
 </main>
-<script>
-  // #beta selects the beta channel (Stefan's own trees); everyone else gets stable.
-  const channel = location.hash === "#beta" ? "beta" : "stable";
-  document.getElementById("install").setAttribute("manifest", `${channel}/webtools.json`);
-  if (channel === "beta") document.getElementById("channel-note").textContent = "Den här sidan visar beta-kanalen.";
 
-  const v = document.getElementById("version");
-  fetch(`${channel}/manifest.json`, { cache: "no-store" })
-    .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
-    .then((m) => {
-      v.innerHTML = "";
-      v.append("Senaste version: ");
-      const b = document.createElement("b");
-      b.textContent = `${m.version} (build ${m.build})`;
-      v.append(b);
-      if (channel === "beta") {
-        const s = document.createElement("span");
-        s.className = "badge";
-        s.textContent = "beta";
-        v.append(s);
-      }
-      if (m.notes) v.append(document.createElement("br"), m.notes);
-    })
-    .catch(() => {
-      v.textContent = "Ingen version är publicerad i den här kanalen ännu.";
-    });
+<footer class="band green" style="padding-block:36px"><div class="row">
+  <p>Med WiFi letar granen efter en ny version en gång per dygn. <span id="channel"></span></p>
+  <a href="https://github.com/Sanji-Baby/julgran-fw">Källkoden på GitHub</a>
+</div></footer>
+
+<script type="module" src="https://unpkg.com/esp-web-tools@10.5.2/dist/web/install-button.js?module" onerror="document.getElementById('noscript').hidden=false"></script>
+<script type="module">
+import { EFFECTS, start, pick, press, release } from "./gran.js";
+
+// ---- Edit here -----------------------------------------------------------------------
+// Newest first. A published version that is missing here still shows, with the release notes.
+const NEWS = [
+  { version: "1.1.2", date: "21 december", text: "Slumpa låter ljuset vandra mellan lamporna. Svaga lampor behåller sin färg, och WiFi stör inte längre med gröna blinkningar." },
+  { version: "1.1.1", date: "17 december", text: "Tända lampor: välj hur stor del av slingorna och kulorna som lyser." },
+  { version: "1.1.0", date: "17 december", text: "Reglage för hastighet och glitter, och den nya effekten Stilla." },
+  { version: "1.0.6", date: "17 december", text: "Granen får en egen sida för effekt, ljusstyrka och uppdateringar." },
+];
+// When an idea ships: move it up to NEWS.
+const IDEAS = [
+  { name: "Timer", text: "Tänd klockan 16, släck klockan 23. Kräver WiFi, eftersom granen hämtar tiden från internet." },
+  { name: "Fler effekter", text: "Nya effekter kommer med uppdateringarna." },
+  { name: "Snyggare sida i granen", text: "Granens egen sida får samma utseende som den här." },
+  { name: "Ljud", text: "En högtalare till granen." },
+];
+// --------------------------------------------------------------------------------------
+
+const $ = (id) => document.getElementById(id);
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
+
+// The tree and its button
+$("effects").append(...EFFECTS.map((e, i) => { const b = el("button", e.name); b.type = "button"; b.onclick = () => pick(i); return b; }));
+start($("tree"), (what, s) => {
+  [...$("effects").children].forEach((b, i) => b.setAttribute("aria-pressed", i === s.index));
+  const [title, text] = {
+    start: [s.effect.name, "Tryck på knappen, precis som på granens baksida."],
+    effect: [s.effect.name, s.effect.text],
+    level: [`Ljusstyrka ${s.level} av ${s.levels}`, "Dubbelklicka igen för nästa nivå."],
+    hold1: ["Fortsätt hålla …", "När hela granen är blå har det gått 3 sekunder."],
+    early: [s.effect.name, "Du släppte före 3 sekunder, så ingenting hände."],
+    hold2: ["Släpp nu för WiFi", "Håller du kvar tills granen är röd återställs allt."],
+    setup: ["WiFi-läget är öppet", "Lampan i krukan pulserar blått. På en riktig gran syns nu nätet Julgran-XXXX i mobilen."],
+    hold3: ["Återställer", "Granen glömmer WiFi och alla inställningar."],
+    restarted: [s.effect.name, "Granen har startat om med sina ursprungliga inställningar."],
+  }[what];
+  $("say").replaceChildren(el("b", title), el("p", text));
+});
+for (const t of [$("boot"), $("tree")]) {
+  const up = (cancel) => { $("boot").classList.remove("down"); release(cancel); };
+  t.addEventListener("pointerdown", (e) => { if (e.button) return; t.setPointerCapture(e.pointerId); $("boot").classList.add("down"); press(); });
+  t.addEventListener("pointerup", () => up(false));
+  t.addEventListener("pointercancel", () => up(true));
+  t.addEventListener("contextmenu", (e) => e.preventDefault());
+}
+$("boot").addEventListener("keydown", (e) => { if ((e.key === " " || e.key === "Enter")) { e.preventDefault(); if (!e.repeat) { $("boot").classList.add("down"); press(); } } });
+$("boot").addEventListener("keyup", (e) => { if (e.key === " " || e.key === "Enter") { $("boot").classList.remove("down"); release(false); } });
+$("boot").addEventListener("blur", () => { $("boot").classList.remove("down"); release(true); });
+
+// The forest behind the tree: [x, scale]
+const wood = (id, y, list) => { $(id).innerHTML = list.map(([x, k]) => `<use href="#g" transform="translate(${x} ${y}) scale(${k})"/>`).join(""); };
+wood("far", 272, [[40, .62], [130, .8], [215, .55], [330, .72], [420, .5], [560, .66], [655, .85], [760, .55], [1010, .6], [1120, .8], [1215, .58], [1330, .74], [1450, .9], [1550, .6]]);
+wood("near", 352, [[-10, 1.25], [110, .95], [235, 1.1], [1290, .9], [1400, 1.2], [1530, 1.45]]);
+
+// The tree's own page: http://julgran-xxxx.local/ (net.cpp, hostname from the MAC)
+const code = $("code"), go = $("go");
+const check = () => {
+  const c = code.value.toLowerCase().replace(/^julgran-/, "");
+  const ok = /^[0-9a-f]{4}$/.test(c);
+  go.setAttribute("aria-disabled", !ok);
+  if (ok) { go.href = `http://julgran-${c}.local/`; try { localStorage.setItem("julgran", c); } catch {} } else go.removeAttribute("href");
+  return ok;
+};
+try { code.value = localStorage.getItem("julgran") || ""; } catch {}
+code.addEventListener("input", check);
+$("styr").addEventListener("submit", (e) => { e.preventDefault(); if (check()) go.click(); });
+check();
+
+// #beta selects the beta channel (Stefan's own trees); everyone else gets stable.
+const beta = location.hash === "#beta", channel = beta ? "beta" : "stable";
+$("install").setAttribute("manifest", `${channel}/webtools.json`);
+if (beta) {
+  $("channel").textContent = "Den här sidan visar beta-kanalen.";
+  // Keep #beta in the address, so a reload stays on the beta channel.
+  document.querySelectorAll('a[href^="#"]').forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); document.querySelector(a.getAttribute("href")).scrollIntoView(); }));
+}
+const showNews = (live) => {
+  const all = live && !NEWS.some((n) => n.version === live.version)
+    ? [{ version: live.version, text: live.notes || "" }, ...NEWS] : NEWS;
+  $("news").replaceChildren(...all.map((n) => {
+    const li = el("li"), h = el("h3", "Version " + n.version);
+    if (live && n.version === live.version) h.append(el("span", beta ? "Beta" : "Senaste", "tag"));
+    li.append(h, el("p", n.text));
+    if (n.date) li.append(el("small", n.date));
+    return li;
+  }));
+};
+showNews();
+$("ideas").replaceChildren(...IDEAS.map((n) => { const li = el("li"); li.append(el("h3", n.name), el("p", n.text)); return li; }));
+fetch(`${channel}/manifest.json`, { cache: "no-store" })
+  .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+  .then((m) => { $("version").replaceChildren(el("span", beta ? "Senaste betaversionen" : "Senaste versionen"), el("b", m.version), el("span", `Build ${m.build}`, "small")); showNews(m); })
+  .catch(() => { $("version").textContent = "Det gick inte att hämta den senaste versionen just nu."; });
 </script>
 </body>
 </html>
