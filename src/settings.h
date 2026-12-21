@@ -20,6 +20,9 @@ void setDensity(uint8_t value);
 // Share of garland/ball pixels that may light (COVERAGE_MIN..255, 255 = all). Since 1.1.1.
 uint8_t coverage();
 void setCoverage(uint8_t value);
+// "Slumpa": which garland/ball pixels light wanders every few seconds (default off). Since 1.1.2.
+bool shuffle();
+void setShuffle(bool on);
 
 // OTA channel: false = stable (the default, for the gifted trees), true = beta.
 bool betaChannel();

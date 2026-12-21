@@ -31,11 +31,35 @@ uint32_t gVdt = FRAME_MS;
 // gets a rank from its position k in its group (garland line, big balls, solo balls):
 // the bit-reversed k, so lowering coverage drops pixels evenly. Coverage 128 keeps
 // k = 0, 2, 4, ... (every other), 64 keeps k = 0, 4, 8, ... (every fourth). Stars and the
-// top star have rank 0 and always show (their twinkles follow density instead).
-uint8_t litRank[TREE_LEDS];
+// top star are in no group and always show (their twinkles follow density instead).
+//
+// Shuffle ("Slumpa", 1.1.2): each group's positions are rotated by an offset (mod the group
+// length) that changes every few seconds of effect time, so which lamps light wanders while
+// the number lit per group stays the same. Without it the offset is 0 (the 1.1.1 look).
+// A pixel that goes on or off fades in FADE_MS (real time) on a squared curve, so it looks
+// like a fade to the eye rather than a jump; Leds::hueSafe() keeps its colour at the dim end.
+constexpr uint8_t NO_GROUP = 0xFF;
+constexpr uint8_t NUM_GROUPS = NUM_GARLANDS + 2;
+constexpr uint32_t SWAP_MIN_MS = 3000;  // effect-clock ms between swaps of one group
+constexpr uint32_t SWAP_MAX_MS = 6000;
+constexpr uint32_t FADE_MS = 450;
+constexpr uint8_t FADE_FLOOR = 2;  // lowest output level of a main channel while fading
+
+struct Group {
+  const uint8_t* px;
+  uint8_t len;
+  uint8_t off;      // rotation while shuffling
+  uint32_t nextAt;  // effect-clock ms of the next swap
+};
+Group groups[NUM_GROUPS];
+uint8_t groupOf[TREE_LEDS];  // NO_GROUP for the stars and the top star
+uint8_t posOf[TREE_LEDS];
+bool lit[TREE_LEDS];      // target this frame (set in render() before the effect runs)
+uint8_t mask[TREE_LEDS];  // fade level 0..255 towards lit[]
+bool maskReady = false;
 uint8_t gCoverage = DEFAULT_COVERAGE;
 
-bool shown(uint8_t i) { return litRank[i] < gCoverage; }
+bool shown(uint8_t i) { return lit[i]; }
 
 uint8_t reverse8(uint8_t b) {
   b = (b & 0xF0) >> 4 | (b & 0x0F) << 4;
@@ -43,8 +67,26 @@ uint8_t reverse8(uint8_t b) {
   return (b & 0xAA) >> 1 | (b & 0x55) << 1;
 }
 
-void rankGroup(const uint8_t* group, uint8_t len) {
-  for (uint8_t k = 0; k < len; k++) litRank[group[k]] = reverse8(k);
+bool litAt(const Group& g, uint8_t k, uint8_t off) { return reverse8((k + off) % g.len) < gCoverage; }
+
+void addGroup(uint8_t n, const uint8_t* px, uint8_t len) {
+  groups[n] = {px, len, 0, 0};
+  for (uint8_t k = 0; k < len; k++) {
+    groupOf[px[k]] = n;
+    posOf[px[k]] = k;
+  }
+}
+
+// A new offset that changes which lamps of the group light at the current coverage, if one does.
+void swapGroup(Group& g) {
+  for (uint8_t tries = 0; tries < 8; tries++) {
+    uint8_t off = random8(g.len);
+    for (uint8_t k = 0; k < g.len; k++)
+      if (litAt(g, k, off) != litAt(g, k, g.off)) {
+        g.off = off;
+        return;
+      }
+  }
 }
 
 // A per-frame chance (out of 65536) that was tuned at speed 100 % and the default density,
@@ -216,10 +258,10 @@ namespace Effects {
 
 void begin() {
   random16_add_entropy(esp_random());
-  memset(litRank, 0, sizeof litRank);
-  for (uint8_t g = 0; g < NUM_GARLANDS; g++) rankGroup(GARLANDS[g], GARLAND_LEN[g]);
-  rankGroup(BIG_BALLS, sizeof BIG_BALLS);
-  rankGroup(SMALL_BALLS, sizeof SMALL_BALLS);
+  memset(groupOf, NO_GROUP, sizeof groupOf);
+  for (uint8_t g = 0; g < NUM_GARLANDS; g++) addGroup(g, GARLANDS[g], GARLAND_LEN[g]);
+  addGroup(NUM_GARLANDS, BIG_BALLS, sizeof BIG_BALLS);
+  addGroup(NUM_GARLANDS + 1, SMALL_BALLS, sizeof SMALL_BALLS);
   for (uint8_t i = 0; i < TREE_LEDS; i++) phase[i] = random8();
 }
 
@@ -234,7 +276,7 @@ uint64_t clock100 = 0;  // effect clock in 1/100 ms: runs at speedPct % of real 
 uint32_t lastNow = 0;
 }
 
-void render(uint8_t index, uint32_t now, uint16_t speedPct, uint8_t density, uint8_t coverage) {
+void render(uint8_t index, uint32_t now, uint16_t speedPct, uint8_t density, uint8_t coverage, bool shuffle) {
   uint32_t dt = lastNow ? now - lastNow : 0;
   lastNow = now;
   if (dt > 100) dt = 100;  // after a pause (OTA fill, test picture): carry on, don't jump
@@ -243,9 +285,48 @@ void render(uint8_t index, uint32_t now, uint16_t speedPct, uint8_t density, uin
   gVdt = dt * speedPct / 100;
   clock100 += (uint64_t)dt * speedPct;
   gCoverage = coverage < COVERAGE_MIN ? COVERAGE_MIN : coverage;
-  EFFECTS[index % NUM_EFFECTS].render((uint32_t)(clock100 / 100));
-  for (uint8_t i = 0; i < TREE_LEDS; i++)
-    if (!shown(i)) leds[i] = CRGB::Black;
+  uint32_t t = (uint32_t)(clock100 / 100);
+
+  // Shuffle: each group swaps on its own random timer, so the tree never changes all at once.
+  for (Group& g : groups) {
+    if (!shuffle || gCoverage == 255) {
+      g.nextAt = t + random16(SWAP_MAX_MS);  // spreads the first swaps after it is turned on
+    } else if ((int32_t)(t - g.nextAt) >= 0) {
+      swapGroup(g);
+      g.nextAt = t + SWAP_MIN_MS + random16(SWAP_MAX_MS - SWAP_MIN_MS);
+    }
+  }
+  for (uint8_t i = 0; i < TREE_LEDS; i++) {
+    uint8_t n = groupOf[i];
+    lit[i] = n == NO_GROUP || litAt(groups[n], posOf[i], shuffle ? groups[n].off : 0);
+  }
+
+  EFFECTS[index % NUM_EFFECTS].render(t);
+
+  // Pixels that go on or off fade in real time over FADE_MS (the first frame starts settled).
+  // The bottom of a fade is cut: at master brightness 16 a channel has levels 0..16 only, and
+  // on the way through 1..2 a mixed colour is garbled. Snow white passes (1,2,2) and (1,1,2),
+  // which flash green on these LEDs. So a fading pixel shows only while each of its main
+  // channels (>= half of the strongest) is still at output level FADE_FLOOR or more.
+  uint8_t master = FastLED.getBrightness();
+  uint8_t step = dt >= FADE_MS ? 255 : dt * 255 / FADE_MS;
+  if (step == 0) step = 1;
+  for (uint8_t i = 0; i < TREE_LEDS; i++) {
+    if (!maskReady) mask[i] = lit[i] ? 255 : 0;
+    else mask[i] = lit[i] ? qadd8(mask[i], step) : qsub8(mask[i], step);
+    if (mask[i] == 255) continue;
+    CRGB& c = leds[i];
+    c.nscale8(scale8(mask[i], mask[i]));
+    // (A pixel that is below the floor even unfaded stays dark until the fade is done.)
+    uint8_t mx = max(c.r, max(c.g, c.b));
+    for (uint8_t ch = 0; ch < 3; ch++) {
+      if (c.raw[ch] * 2 >= mx && scale8(c.raw[ch], master) < FADE_FLOOR) {
+        c = CRGB::Black;
+        break;
+      }
+    }
+  }
+  maskReady = true;
 }
 
 void holdOverlay(uint32_t heldMs) {

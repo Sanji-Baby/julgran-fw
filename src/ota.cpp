@@ -230,8 +230,8 @@ void install(const Manifest& m) {
   lastOutcome = Outcome::Installing;
   log_i("OTA: downloading build %ld (%s) from %s, free heap %u", m.build, m.version, m.url,
         (unsigned)ESP.getFreeHeap());
-  uint32_t fps, gap, t0 = millis();
-  Leds::takeStats(t0, fps, gap);  // start counting: did the download disturb the animation?
+  uint32_t fps, gap, showUs, t0 = millis();
+  Leds::takeStats(t0, fps, gap, showUs);  // start counting: did the download disturb the animation?
   prog = 0;
 
   esp_http_client_config_t http = {};
@@ -266,7 +266,7 @@ void install(const Manifest& m) {
     }
   }
 
-  Leds::takeStats(millis(), fps, gap);
+  Leds::takeStats(millis(), fps, gap, showUs);
   log_i("OTA: %lu s, tree at %lu fps, longest gap between frames %lu ms", (unsigned long)((millis() - t0) / 1000),
         (unsigned long)fps, (unsigned long)gap);
 

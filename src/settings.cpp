@@ -16,6 +16,7 @@ std::atomic<uint8_t> curBrightness{DEFAULT_BRIGHTNESS};
 std::atomic<uint16_t> curSpeed{DEFAULT_SPEED};
 std::atomic<uint8_t> curDensity{DEFAULT_DENSITY};
 std::atomic<uint8_t> curCoverage{DEFAULT_COVERAGE};
+std::atomic<bool> curShuffle{false};
 std::atomic<bool> curBeta{false};
 std::atomic<bool> curAuto{true};
 std::atomic<bool> dirty{false};
@@ -42,6 +43,7 @@ void begin() {
   curDensity = prefs.isKey("density") ? prefs.getUChar("density", DEFAULT_DENSITY) : DEFAULT_DENSITY;
   uint8_t cov = prefs.isKey("cover") ? prefs.getUChar("cover", DEFAULT_COVERAGE) : DEFAULT_COVERAGE;
   curCoverage = cov < COVERAGE_MIN ? COVERAGE_MIN : cov;
+  curShuffle = prefs.isKey("shuffle") && prefs.getBool("shuffle", false);  // added in 1.1.2
 }
 
 void loop(uint32_t now) {
@@ -52,6 +54,7 @@ void loop(uint32_t now) {
     prefs.putUShort("speed", curSpeed);
     prefs.putUChar("density", curDensity);
     prefs.putUChar("cover", curCoverage);
+    prefs.putBool("shuffle", curShuffle);
     prefs.putBool("beta", curBeta);
     prefs.putBool("autoupd", curAuto);
   }
@@ -97,6 +100,14 @@ void setCoverage(uint8_t value) {
   }
 }
 
+bool shuffle() { return curShuffle; }
+void setShuffle(bool on) {
+  if (on != curShuffle) {
+    curShuffle = on;
+    markDirty();
+  }
+}
+
 bool betaChannel() { return curBeta; }
 void setBetaChannel(bool beta) {
   if (beta != curBeta) {
@@ -121,6 +132,7 @@ void factoryReset() {
   curSpeed = DEFAULT_SPEED;
   curDensity = DEFAULT_DENSITY;
   curCoverage = DEFAULT_COVERAGE;
+  curShuffle = false;
   curBeta = false;
   curAuto = true;
 }

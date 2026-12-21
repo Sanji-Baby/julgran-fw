@@ -24,7 +24,7 @@ The original hardware design notes live in Stefan's claude.ai project ("Christma
 - **Buttons (back side):** BOOT = GPIO9 to GND, 10 kΩ pull-up (R11), active low. It's a strapping pin only at reset, so it's a normal input at runtime. RESET = EN.
 - **Strapping pins with pull-ups:** GPIO2 (R12) and GPIO8 (R10). Never drive them low at boot.
 - **Power:** USB-C 5 V only (5.1 kΩ CC pull-downs, so up to 3 A from the host), 3 A PTC. Practical LED budget about 2–2.5 A → always `FastLED.setMaxPowerInVoltsAndMilliamps(5, 2000)`.
-- **Only 2 RMT TX channels on the C3 but 4 outputs.** FastLED 3.10's RMT5 driver shares them; all 4 chains work. Flicker while WiFi is active is **not yet confirmed either way**: ask Stefan.
+- **Only 2 RMT TX channels on the C3 but 4 outputs.** Since 1.1.2 FastLED is patched (`scripts/patch_fastled.py`, `-DJULGRAN_RMT_ONE_CHANNEL`) to use **one** TX channel with both memory blocks (96 words) and send the 4 chains in turn: see "WiFi glitches" below. `show()` then takes up to ~12 ms of the 16 ms frame; still 62 fps.
 - **Verified on the first real board (2026-12-17)** with `hwtest`: ESP32-C3 rev v0.4, 4 MB flash; all 4 chains full length (40/30/30/1); colour order **GRB** on all three LED types; pixel-map groups and chain order match the silkscreen; BOOT/RESET work. Rollback is enabled in the core's bootloader (`CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=1` in the C3 sdkconfig); the crashing-build test is still to do.
 - **The LEDs are very bright.** 32/255 already drowns the silkscreen art. Master brightness levels are 8/16/32/64 (double-click), default 16. FastLED's power model assumes ~42 mA per white pixel; these parts draw ~15 mA, so the 2000 mA limit is conservative.
 
@@ -32,6 +32,7 @@ The original hardware design notes live in Stefan's claude.ai project ("Christma
 - **pioarduino** platform `55.03.313` (Arduino-ESP32 core 3.3.13, ESP-IDF 5.5), pinned in `platformio.ini`. PlatformIO's own espressif32 platform only has core 2.x; core 4.x was judged too new.
 - Libraries: FastLED 3.10.10, tzapu/WiFiManager 2.0.17, improv/Improv 1.2.7 (official SDK, framing only; the WiFi side is ours in `src/net.cpp`). ESP-IDF `esp_https_ota` / `esp_http_client` / `esp_crt_bundle` straight from the core. Arduino `WebServer` for the web UI.
 - Web UI page: `ui/index.html` (Swedish), gzipped into the generated `include/ui_page.h` by `scripts/embed_ui.py` (pre-build `extra_scripts`, julgran env only; the header is in `.gitignore`). Not the same as `web/`, which is the Web Tools site on Pages.
+- `scripts/patch_fastled.py` (pre-build, julgran env) edits the pinned FastLED 3.10.10 in `.pio/libdeps` and stops the build if the code it expects is not there. Changing FastLED sources or flags recompiles all of FastLED (~10 min locally).
 - **Separate PlatformIO core:** `[platformio] core_dir = ~/.platformio-julgran` with its own venv. Stefan's shared `~/.platformio` (other projects, ESP8266) must stay untouched: pioarduino installs its own fork of PlatformIO core into whatever penv runs it, and that broke the shared one once.
   - Run pio as `~/.platformio-julgran/penv/Scripts/pio.exe` (Windows).
   - Run builds from **PowerShell, not Git Bash**: ESP-IDF's tool installer refuses MSys/Mingw. Unset `MSYSTEM` if it is set.
@@ -51,7 +52,9 @@ The original hardware design notes live in Stefan's claude.ai project ("Christma
 - WiFiManager blocks with `delay()` while connecting and closing the AP. That is why all networking runs in its own FreeRTOS task (`net.cpp`), and `loop()` yields 1 ms per pass.
 - WiFiManager always registers `/update`, `/u` and `/erase`; `net.cpp` blocks them on the open AP by registering 403 handlers first (`setWebServerCallback`).
 
-## Status (2026-12-18)
+## Status (2026-12-21)
+1.1.2 (build 112, stable since 2026-12-21): "Slumpa" checkbox under "Tända lampor" (each garland line, the big balls and the solo balls rotate which lamps light every 3–6 s of effect time, 0.45 s squared fade; NVS key `shuffle`, API `shuffle=0|1`), the low-brightness colour fix and the one-channel RMT patch. The new test tree is `julgran-f820` (channel beta).
+
 12 trees are flashed on 2026-12-18 with stable 1.1.1 (build 111) from the Web Tools page. One new tree got 1.0.4 before that (updates itself on WiFi). A tree that never gets WiFi keeps that image forever.
 
 v1.0 priorities from `docs/firmware-plan.md`:
@@ -66,7 +69,9 @@ v1.0 priorities from `docs/firmware-plan.md`:
    - Below brightness ~8 the dim parts of the effects round to 0 channel by channel (Glitter base red out < 6, green in ≥ 10), hence the slider floor.
 
 **Flicker (2026-12-17):** Stefan saw a faint flicker, mostly on the stars. The steady test picture (`still on`) was calm, so the RMT output is clean with WiFi active. The cause was slow fades: at master brightness 16 a channel has ~16 levels, and a slow fade steps visibly on the tiny star LEDs. Rule for effects: **no slow fades over a small range on the stars**; use steady light plus quick twinkles (`starTwinkle()` in `effects.cpp`). In 1.0.5 for Klassisk and Snöfall; Stefan has not yet confirmed it looks right. FastLED switches temporal dithering off by itself below 100 fps (we run at 62), so dithering is not the cause.
-- Theoretical risk, not seen: `CONFIG_RMT_TX_ISR_CACHE_SAFE` is off in the precompiled core, so the RMT ISR is blocked during flash writes (OTA download, NVS writes from another task). It could give a garbled frame. During OTA the tree shows the static green fill, so it would hardly show. A fix would be a mutex between `esp_https_ota_perform()` and `FastLED.show()`.
+**WiFi glitches (2026-12-21, fixed mostly in 1.1.2):** with "Tända lampor" below 100 % a dark lamp next to a lit one flashed pure green for one frame (filmed: LED 27, nothing else changed). Cause: FastLED's RMT5 planner gave each of the 2 C3 channels only 48 words, so the refill interrupt had ~1 pixel (~30 µs) of margin, and WiFi interrupts (40–50 µs, higher priority, see FastLED's `README_RMT_WIFI_ROBUSTNESS.md`) made the hardware re-send stale words: the first byte of the next pixel, green in GRB. Invisible when all lamps have the same colour, which is why `still on` looked calm. With the one-channel patch (96 words) Stefan saw no green flashes; **rare white blips on garland/ball lamps remain** (a whole stale pixel). The real fix would be a DMA-driven output (no refill interrupt), after Christmas. 1.1.1 trees on WiFi still have the green flashes.
+- Low brightness: FastLED's `scale8` rounds each channel down on its own, so dim mixed colours lose channels one by one (snow white passes (0,1,1), looks green). `Leds::hueSafe()` blacks out a pixel whose main channel would round to 0; the Slumpa fade cuts at output level 2 (`FADE_FLOOR`).
+- Related: `CONFIG_RMT_TX_ISR_CACHE_SAFE` is off in the precompiled core, so the RMT ISR is blocked during flash writes (OTA download, NVS writes from another task). It could give a garbled frame. During OTA the tree shows the static green fill, so it would hardly show. A fix would be a mutex between `esp_https_ota_perform()` and `FastLED.show()`.
 
 Still to test: Install from another computer, a real power pull mid-download (the USB reset test covers the same code path).
 
@@ -74,7 +79,7 @@ Still to test: Install from another computer, a real power pull mid-download (th
 - `git tag -a v1.0.5 -m "<notes, Swedish>" && git push origin v1.0.5` → `release.yml` builds with `FW_BUILD = X*100 + Y*10 + Z` (so Y and Z must be 0–9) and publishes `fw/julgran-<b>.bin`, `-factory.bin`, `.json`, `-webtools.json` and `beta/manifest.json` + `beta/webtools.json`. Takes ~4 min, then ~1 min for Pages.
 - `gh workflow run promote.yml` (current beta) or `-f build=104` → `stable/`. Trees only install a build newer than their own, so promoting an older build only stops trees that have not updated yet.
 - `site.yml` republishes `web/` (the Swedish Web Tools page, `#beta` for the beta channel) when it changes on main.
-- Builds used so far: 100, 101 (banned on Stefan's board by the crash test, a normal build otherwise), 102, 103, 104, 105, 106 (web UI), 110 (1.1.0: speed/quantity, Stilla), 111 (1.1.1: coverage slider "Tända lampor"). **Stable = beta = 111** (promoted 2026-12-18, the build the 12 trees get).
+- Builds used so far: 100, 101 (banned on Stefan's board by the crash test, a normal build otherwise), 102, 103, 104, 105, 106 (web UI), 110 (1.1.0: speed/quantity, Stilla), 111 (1.1.1: coverage slider "Tända lampor"), 112 (1.1.2: Slumpa, low-brightness colour fix, one-channel RMT). **Stable = beta = 112** (promoted 2026-12-21; the 12 trees get it within a day if they have WiFi and auto-update).
 
 ## Serial console (USB, next to Improv; lowercase lines)
 `info` (firmware, OTA state, bad_builds, WiFi, IP, web UI and upload lock, fps and longest frame gap since the last info), `ota` (check now), `channel beta|stable`, `auto on|off`, `still on|off` (steady warm-white test picture), `crash` (abort, for the rollback test). Stefan's first test tree (`julgran-d8e0`) is factory reset and given away (2026-12-18); a new test tree will be set up later and needs `channel beta` (console or #avancerat), since a fresh install always starts on stable.

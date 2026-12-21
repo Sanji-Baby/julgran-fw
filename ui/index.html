@@ -91,6 +91,8 @@
       <span class="val" id="coverageVal"></span>
     </div>
     <p class="hint" style="margin-top:0">Hur stor del av slingorna och kulorna som får lysa: 100 % alla, 50 % varannan, 25 % var fjärde. Stjärnorna lyser alltid.</p>
+    <label class="check" style="margin-top:.4rem"><input type="checkbox" id="shuffle"> Slumpa vilka lampor som lyser</label>
+    <p class="hint" style="margin-top:0">Under 100 % byter granen med några sekunders mellanrum vilka lampor som är tända. Lika många lyser hela tiden.</p>
     <button id="normal" style="margin-top:.6rem">Tillbaka till normalt</button>
   </section>
 
@@ -227,6 +229,7 @@ function render(s) {
     $("coverage").min = s.coverageMin;
     $("coverage").value = s.coverage;
     $("coverageVal").textContent = coverageText(s.coverage);
+    $("shuffle").checked = s.shuffle;
   }
 
   const o = s.ota, inProg = o.progress >= 0;
@@ -305,12 +308,13 @@ slider("bright", "bright", toBright, b => b);
 slider("speed", "speed", toSpeed, speedText);
 slider("density", "density", d => d, densityText);
 slider("coverage", "coverage", c => c, coverageText);
-$("normal").onclick = () => { dragUntil = 0; set({ speed: 100, density: 128, coverage: 255 }); };
+$("normal").onclick = () => { dragUntil = 0; set({ speed: 100, density: 128, coverage: 255, shuffle: 0 }); };
 $("check").onclick = async () => {
   $("check").disabled = true;
   $("otaText").textContent = "Söker efter uppdatering …";
   try { render(await api("/api/check", {})); } catch (e) { showLost("Gick inte: " + e.message); }
 };
+$("shuffle").onchange = () => set({ shuffle: $("shuffle").checked ? 1 : 0 });
 $("auto").onchange = () => set({ auto: $("auto").checked ? 1 : 0 });
 document.querySelectorAll("input[name=chan]").forEach(r => r.onchange = () => set({ beta: r.value }));
 $("file").onchange = () => { $("upMsg").textContent = ""; if (st) render(st); };

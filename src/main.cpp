@@ -151,14 +151,17 @@ void loop() {
     } else {
       if (levelShowing && now - levelShownAt >= BRIGHTNESS_SHOW_MS) levelShowing = false;
       if (levelShowing || Effects::still()) Effects::plainWarm();  // new brightness level / test picture
-      else Effects::render(currentEffect(), now, Settings::speed(), Settings::density(), Settings::coverage());
+      else Effects::render(currentEffect(), now, Settings::speed(), Settings::density(), Settings::coverage(),
+                          Settings::shuffle());
       Effects::holdOverlay(Button::heldMs(now));
     }
     StatusPattern want = wantedStatus(now);
     if (Status::current(now) != want) Status::set(want, now);
     Status::render(now);
+    Leds::hueSafe();
+    uint32_t showFrom = micros();
     FastLED.show();
-    Leds::frameShown(now);
+    Leds::frameShown(now, micros() - showFrom);
   }
 
   // Give the network task (same priority) and the idle task the CPU for a moment.

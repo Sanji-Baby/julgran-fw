@@ -88,7 +88,8 @@ void buildState() {
   }
   put("],\"bright\":%u,\"brightMin\":%u,\"speed\":%u,\"speedMin\":%u,\"speedMax\":%u,\"density\":%u",
       Settings::brightness(), BRIGHTNESS_MIN, Settings::speed(), SPEED_MIN, SPEED_MAX, Settings::density());
-  put(",\"coverage\":%u,\"coverageMin\":%u", Settings::coverage(), COVERAGE_MIN);
+  put(",\"coverage\":%u,\"coverageMin\":%u,\"shuffle\":%s", Settings::coverage(), COVERAGE_MIN,
+      Settings::shuffle() ? "true" : "false");
   put(",\"auto\":%s,\"beta\":%s", Settings::autoUpdate() ? "true" : "false", Settings::betaChannel() ? "true" : "false");
 
   put(",\"ip\":");
@@ -143,6 +144,7 @@ void onSet() {
   field("speed", SPEED_MIN, SPEED_MAX, [](long x) { Settings::setSpeed(x); });
   field("density", 0, 255, [](long x) { Settings::setDensity(x); });
   field("coverage", COVERAGE_MIN, 255, [](long x) { Settings::setCoverage(x); });
+  field("shuffle", 0, 1, [](long x) { Settings::setShuffle(x); });
   field("auto", 0, 1, [](long x) {
     Settings::setAutoUpdate(x);
     log_i("web: auto-update %s", x ? "on" : "off");

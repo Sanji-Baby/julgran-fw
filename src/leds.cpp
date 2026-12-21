@@ -18,17 +18,35 @@ void begin(uint8_t brightness) {
   FastLED.clear(true);
 }
 
-namespace {
-volatile uint32_t frames = 0, lastFrameAt = 0, maxGap = 0, statsFrom = 0;
+void hueSafe() {
+  uint8_t b = FastLED.getBrightness();  // the power limit only lowers it at high levels
+  for (uint8_t i = 0; i < TREE_LEDS; i++) {
+    CRGB& c = leds[i];
+    uint8_t mx = max(c.r, max(c.g, c.b));
+    if (fl::scale8(mx, b) == 0) continue;  // dark anyway
+    for (uint8_t ch = 0; ch < 3; ch++) {
+      if (c.raw[ch] && c.raw[ch] >= mx / 4 && fl::scale8(c.raw[ch], b) == 0) {
+        c = CRGB::Black;
+        break;
+      }
+    }
+  }
 }
 
-void frameShown(uint32_t now) {
+namespace {
+volatile uint32_t frames = 0, lastFrameAt = 0, maxGap = 0, statsFrom = 0, maxShow = 0;
+}
+
+void frameShown(uint32_t now, uint32_t showUs) {
+  if (showUs > maxShow) maxShow = showUs;
   if (lastFrameAt && now - lastFrameAt > maxGap) maxGap = now - lastFrameAt;
   lastFrameAt = now;
   frames = frames + 1;
 }
 
-void takeStats(uint32_t now, uint32_t& fps, uint32_t& maxGapMs) {
+void takeStats(uint32_t now, uint32_t& fps, uint32_t& maxGapMs, uint32_t& maxShowUs) {
+  maxShowUs = maxShow;
+  maxShow = 0;
   uint32_t span = now - statsFrom;
   fps = span ? (uint64_t)frames * 1000 / span : 0;
   maxGapMs = maxGap;
