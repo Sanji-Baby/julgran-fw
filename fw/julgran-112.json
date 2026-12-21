@@ -1,0 +1,6 @@
+{
+  "build": 112,
+  "version": "1.1.2",
+  "url": "https://sanji-baby.github.io/julgran-fw/fw/julgran-112.bin",
+  "notes": "1.1.2 - Ny kryssruta \"Slumpa\" under \"Tända lampor\": granen byter med några sekunders mellanrum vilka lampor som lyser, lika många hela tiden. - Svaga lampor byter inte längre färg vid låg ljusstyrka (t.ex. gröna toner i Snöfall). - Lamporna styrs nu via en enda kanal med dubbel buffert, så att WiFi inte stör: inga gröna blinkningar på släckta lampor, och jämnare animation."
+}
